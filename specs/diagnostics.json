@@ -1,0 +1,1069 @@
+{
+  "group": "diagnostics",
+  "pages": [
+    {
+      "id": "diag_net",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Diagnose_Network_control.js",
+      "title": "Network Diagnostics",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/get_ALL_rt_interface_name",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously during Auto_Page_generate() by interface_menu_init() via OneForAll('getASPdata/get_ALL_rt_interface_name',5,0,0,0). Response parsed by Page_data_obj_init (key=value per line); menu starts with [['1','None']] and adds [value,label] = [tmp_menu_obj[key], tmp_menu_obj[key]] for each response value (so both value and label are the response value/interface name, not the key). If response contains no '=' only [['1','None']] is kept. Menu hidden input name='waninf' id B_waninf label LANG_WAN_INTERFACE. At document ready JS runs $('.B_waninf').click(), which fires the APG dropdown item handler on the first .B_waninf item (None, value '1') and sets hidden waninf='1' and button text 'None' by default. Server strings in bin/boa confirm waninf='1'/None makes ping use br0 instead of -I <waninf>."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap, not called from this control file: language_support.js custom_page_init() runs on every page load via getASPdata('custom_page') and populates g_page_cstmfun/g_page_attr. Live sample live-samples/custom_page.txt (and status-samples/custom_page.raw) starts with page_attr=56627201. Bit mapping per language_support.js: bit0 2.4G, bit1 5G, bit9 wifi6 presence (no_wifi6 = !(value & 1<<9)), bit14 diag_iperf, bit15 ap_detect. On live page_attr=56627201 has bit0 set, bit1 clear (no_5G=1), bit9 clear (no_wifi6=1), bit14 clear (no_diag_iperf_test=1), bit15 clear (no_ap_detect=1); the Diagnose JS files themselves do not check no_diag_iperf_test/no_ap_detect. "
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() using OneForAll('getASPdata/FMask',5,0,0,0) (synchronous $.get). FMask_init() appends hidden input csrfMask to every non-login form (or refreshes existing value) and is called by global_control load_js_page() after script load, globally by setTimeout(FMask_init,1000), by Keep_Page_alive() when clicking after >230s, and after every jquery.form ajaxForm response. Diagnose_Network_control.js does not call FMask_init() explicitly; forms Diagnose_Net_form, go_ping_form, go_tracert_form, Upload_status_tr069_form and tr069_place_form get csrfMask from the global FMask_init (load_js_page/timeout)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "ping_test",
+          "title": "PING Test",
+          "action": "boaform/getASPdata/formPing",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "target_addr",
+              "label": "Dest IP Address",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "maxlength 60; IPv4/IPv6 address or hostname (server-side validation in boa handler return_legal_ping_target; no client-side validation in JS)",
+              "notes": "APG row ['text','B_target_addr',...,'target_addr','60'] -> input id B_target_addr name target_addr maxlength 60 class form-control. Shared by both Ping and Tracert submit buttons. Server strings show command ping <target> -c 4 -I <waninf> -w 5 > /tmp/ping.tmp (or -I br0 when waninf is None/'1')."
+            },
+            {
+              "name": "waninf",
+              "label": "WAN Interface",
+              "type": "select",
+              "default": "1",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "None"
+                },
+                {
+                  "value": "<response value>",
+                  "label": "<same response value>"
+                }
+              ],
+              "required": false,
+              "constraints": "One of the values returned by get_ALL_rt_interface_name, or special value '1' for None (br0)",
+              "notes": "APG menu row ['menu','B_waninf',label,'waninf',interface_menu_init()] -> hidden input name waninf; dropdown items class B_waninf. Options built from get_ALL_rt_interface_name as [value=tmp_menu_obj[key], label=tmp_menu_obj[key]] (value equals label). $('.B_waninf').click() at ready selects first option None -> hidden value '1'."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#Diagnose_Net_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id Diagnose_Net_form action=\"/boaform/getASPdata/formPing\" method=\"POST\" ajaxForm enabled. Submit button id go_ping_submit class submit_button label LANG_PING_TEST ('PING Test'); check callback Diagnose_action sets form action to /boaform/getASPdata/formPing and returns true, then base_control_js_generate submits the form via jquery.form. Diagnose_getting_reault is registered as the FAIL callback (D[5], since D[4] success is undefined): response 'GO_PING' -> opens modal flow #ping_result_show (title LANG_RESULT 'Result', 500x400) with spinner #flow_waitingn and hidden #result_place, and immediately $(\"#go_ping_form\").submit() to poll dumpPingInfo; response 'GO_TRACERT' -> opens same modal and submits #go_tracert_form (should not occur for ping unless server chooses); any other response -> MyAlert(arrLang[lang][data]) and returns (e.g. LANG_PING_ERR_1 'Incorrect destination address or WAN interface!', LANG_PING_ERR_2 'No corresponding WAN interface has been found!', LANG_PLEASE_WAIT 'Please wait...'). If server returned exact 'success', generic ajaxForm success path would only show LANG_SUBMIT_SUCCESS alert instead; not the expected flow."
+        },
+        {
+          "id": "tracert_test",
+          "title": "Tracert Test",
+          "action": "boaform/getASPdata/formTracert",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "target_addr",
+              "label": "Dest IP Address",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "maxlength 60; IPv4/IPv6 address or hostname (server-side validation; no client-side validation in JS)",
+              "notes": "Same input B_target_addr as ping; form action is rewritten to formTracert by Diagnose_action when #go_tracert_submit is clicked."
+            },
+            {
+              "name": "waninf",
+              "label": "WAN Interface",
+              "type": "select",
+              "default": "1",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "None"
+                },
+                {
+                  "value": "<response value>",
+                  "label": "<same response value>"
+                }
+              ],
+              "required": false,
+              "constraints": "Value from get_ALL_rt_interface_name or '1' (None)",
+              "notes": "Same hidden field waninf shared with ping. Server strings show traceroute <target> -I -i <waninf> ... -m 30 > /tmp/tracert.tmp."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#Diagnose_Net_form; refreshed before each poll submit."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Submit button id go_tracert_submit class submit_button label LANG_TRACERT_TEST ('Tracert Test'). Diagnose_action changes #Diagnose_Net_form action from formPing to /boaform/getASPdata/formTracert then returns true; form POST goes to formTracert. Same FAIL callback Diagnose_getting_reault: response 'GO_TRACERT' opens modal #ping_result_show and $(\"#go_tracert_form\").submit(); response 'GO_PING' would submit ping form; errors (strings in bin/boa include LANG_TRACERT_ERR_1 'Invalid address!', LANG_TRACERT_ERR_2 'Tracert test failed.', LANG_PLEASE_WAIT) -> MyAlert(arrLang[lang][data]) and no modal."
+        },
+        {
+          "id": "dump_ping_info",
+          "title": "Poll/collect ping output",
+          "action": "boaform/getASPdata/dumpPingInfo",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#go_ping_form; no other fields exist in this form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id go_ping_form action=\"/boaform/getASPdata/dumpPingInfo\" method=\"POST\" ajaxForm enabled; FAIL callback (D[5]) is get_ping_result. No visible submit button; triggered programmatically after formPing returns 'GO_PING' via $(\"#go_ping_form\").submit(). Response is plain text (server reads /tmp/ping.tmp). Semantics in get_ping_result(data): 'LANG_PLEASE_WAIT' -> if modal #ping_result_show still exists setTimeout 500ms resubmit #go_ping_form (poll); if data.indexOf('FAILED') != -1 -> MyAlert(LANG_PING_TEST_FAILED 'Ping test failed!') and close modal via $('.layui-layer-close2').click(); otherwise replace all '\\n' with '<br>', hide spinner #flow_waitingn, append result into #result_place and fadeInUp/show. Response 'success' would hit generic success path only (no callback) and alert LANG_SUBMIT_SUCCESS."
+        },
+        {
+          "id": "dump_trace_info",
+          "title": "Poll/collect traceroute output",
+          "action": "boaform/getASPdata/dumpTraceInfo",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#go_tracert_form; no other fields exist in this form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id go_tracert_form action=\"/boaform/getASPdata/dumpTraceInfo\" method=\"POST\" ajaxForm enabled; FAIL callback (D[5]) get_tracert_result. No visible submit button; triggered programmatically after formTracert returns 'GO_TRACERT' via $(\"#go_tracert_form\").submit(). Response plain text from /tmp/tracert.tmp. Semantics in get_tracert_result(data): 'LANG_PLEASE_WAIT' -> resubmit #go_tracert_form after 500ms if modal #ping_result_show exists; if data.indexOf('ERR') != -1 -> MyAlert(LANG_PING_TEST_FAILED) and close modal; else replace '\\n' -> '<br>', replace first '!H' with '!H<br>', hide #flow_waitingn, append to #result_place and show."
+        },
+        {
+          "id": "tr069_inform",
+          "title": "TR-069 Inform (manual)",
+          "action": "boaform/getASPdata/formTr069Diagnose",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#Upload_status_tr069_form; no other form fields."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card #Upload_status_tr069_row title LANG_TR069_INFORM ('TR069 Inform'); form id Upload_status_tr069_form action=\"/boaform/getASPdata/formTr069Diagnose\" method=\"post\" ajaxForm enabled; submit button id Upload_status_tr069_submit class submit_button label LANG_TR069_INFORM. Check callback start_upload_status creates modal flow #upload_status_show (title LANG_RESULT, 300x300) containing hidden #result_place2, hides #waiting_animation, returns true -> form submitted. FAIL callback (D[5]) upload_status_process(data): if data == 'LANG_INFORMING' -> put arrLang[lang]['LANG_INFORMING'] ('informing') into #result_place2, show animated fadeInUp, after 1500ms switch fadeOutUp, after another 500ms hide and if #result_place2 still exists submit #tr069_place_form (poll loop, ~2s cadence); else put arrLang[lang][data] into #result_place2 and show (expected tokens from bin/boa strings include LANG_TR069_NO_SET, LANG_NO_INFORM, LANG_NO_RESPONSE, LANG_INFORM_BREAK, LANG_INFORM_SUCCESS, LANG_INFORM_AUTH_FAIL, LANG_INFORMING, LANG_TR069_REQUEST_BREAK, LANG_TR069_REQUEST_SUCCESS). If response is exact 'success', generic ajaxForm success path alerts LANG_SUBMIT_SUCCESS and no callback. Not destructive to local config, but triggers a manual TR-069 Inform toward the ACS."
+        },
+        {
+          "id": "tr069_upload_status_poll",
+          "title": "Poll TR-069 Inform result",
+          "action": "boaform/getASPdata/get_tr069_upload_status",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#tr069_place_form; no other fields."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Section 6 renders <div id='tr069_place'> and form id tr069_place_form action=\"/boaform/getASPdata/get_tr069_upload_status\" method=\"POST\" ajaxForm enabled; FAIL callback upload_status_process (same handler as formTr069Diagnose). No submit button; only invoked automatically by upload_status_process when prior response was 'LANG_INFORMING' (submits #tr069_place_form every ~2s while each response is 'LANG_INFORMING'); final non-informing token shows arrLang[lang][data] in #result_place2 and stops polling. If response exact 'success' generic path only alerts LANG_SUBMIT_SUCCESS."
+        }
+      ],
+      "notes": "Page card #Diagnose_Net_row title LANG_NETWORK_DIAGNOSTICS ('Network Diagnostics') creates containers #first_place (ping/tracert form), #second_place (form go_ping_form), #third_place (form go_tracert_form), #tr069_place (tr069_place_form). Diagnose_Net_Page sections: 1 containers, 2 Diagnose_Net_form (target_addr + waninf + Ping/Tracert buttons), 3 go_ping_form, 4 go_tracert_form, 5 TR069 Inform card/form, 6 tr069_place_form. Admin_Sidebar and User_Sidebar both include Diagnose_Network_control.js. The _u variant Diagnose_Network_u_control.js in firmware tree omits TR069 sections 5/6 and clears default menu before filling get_ALL_rt_interface_name, but live JS is Diagnose_Network_control.js and includes TR069. All GET helpers are synchronous (OneForAll sets $.ajaxSetup async false then restores true). No live/status samples exist for these endpoints."
+    },
+    {
+      "id": "diag_loop",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Diagnose_LoopBack_control.js",
+      "title": "Loopback Test",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/initLBDPage",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously at document ready via OneForAll('getASPdata/initLBDPage',5,0,0,0); response parsed by Page_data_obj_init(loop_back_page_data, data) then set_obj_data_to_html(loop_back_page_data) and status_table_init(). Expected flat key=value lines: enable, exist_period, cancel_period, ether_type, vlans (matching form field names) plus status keys used by status table. status_table_init() iterates keys containing substring 'status': key_value 0 -> LANG_NO_LOOPBACK ('No Loopback'), 1 -> LANG_LOOPBACK_DETECTE_RESULT_1 ('Loopback Detected and Port Closed'), 2 -> LANG_LOOPBACK_DETECTE_RESULT_2 ('Loopback Detected but Port not Closed'), anything else -> LANG_ERROR; LAN_NAME = 'LAN' + (parseInt(key.substring(key.indexOf('status')+6)) + 1), so status0 -> LAN1, status1 -> LAN2, etc. Live export_raw.out config shows related MIB values LBD_ENABLE=1, LBD_EXIST_PERIOD=5, LBD_CANCEL_PERIOD=300, LBD_ETHER_TYPE=65530 (0xFFFA), LBD_VLAN_TBL vid=0; no live HTTP sample captured. set_obj_data_to_html prefills #B_enable switch/hidden enable, #B_exist_period, #B_cancel_period, #B_ether_type, #B_vlans."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap, not called from this control file: language_support.js custom_page_init() runs on every page load via getASPdata('custom_page') and populates g_page_cstmfun/g_page_attr. Live sample live-samples/custom_page.txt (and status-samples/custom_page.raw) starts with page_attr=56627201. Bit mapping per language_support.js: bit0 2.4G, bit1 5G, bit9 wifi6 presence (no_wifi6 = !(value & 1<<9)), bit14 diag_iperf, bit15 ap_detect. On live page_attr=56627201 has bit0 set, bit1 clear (no_5G=1), bit9 clear (no_wifi6=1), bit14 clear (no_diag_iperf_test=1), bit15 clear (no_ap_detect=1); the Diagnose JS files themselves do not check no_diag_iperf_test/no_ap_detect. "
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() using OneForAll('getASPdata/FMask',5,0,0,0) (synchronous $.get). FMask_init() appends hidden input csrfMask to every non-login form (or refreshes existing value) and is called by global_control load_js_page() after script load, globally by setTimeout(FMask_init,1000), by Keep_Page_alive() when clicking after >230s, and after every jquery.form ajaxForm response. Diagnose_LoopBack_control.js does not call FMask_init() explicitly; form loop_back_config_form receives csrfMask from global FMask_init (load_js_page/timeout)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "lbd_config_save",
+          "title": "Save Loopback Detection settings",
+          "action": "boaform/getASPdata/formLBD",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "enable",
+              "label": "Enable Loopback Detection",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "APG row ['switch','B_enable',label,'enable'] renders checkbox#B_enable.switch-input plus hidden input name='enable'; card declares switch std '2' -> Page_switch_std=['0','1'] so toggling checkbox sets hidden to '1' checked / '0' unchecked. Initial value prefilled from initLBDPage response key enable via set_obj_data_to_html (normalizes non-'0' to '1' and sets checkbox checked iff data != '0'). Global_click_monitoring hides the four config rows when enable=='0' and shows them otherwise (slideUp/slideDown on parents of #B_exist_period_Table etc, triggered on container-fluid click)."
+            },
+            {
+              "name": "exist_period",
+              "label": "Detection Frame Interval",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 5; placeholder '1~60'; only validated when enable != '0': sji_checkdigitrange(val, 1, 60) -> digits only integer 1-60; error LANG_LOOPBACK_DETECTE_ERR_1 'Loopback frame interval 1~60S'",
+              "notes": "Input id B_exist_period. Prefilled from initLBDPage response key exist_period."
+            },
+            {
+              "name": "cancel_period",
+              "label": "Recover Frame Interval",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 15; placeholder '10~1800'; validated when enable != '0': sji_checkdigitrange(val, 10, 1800); note JS check allows 10..1800 though LANG_LOOPBACK_DETECTE_ERR_2 text says 'Recover frame interval 60~1800'",
+              "notes": "Input id B_cancel_period. Prefilled from initLBDPage response key cancel_period."
+            },
+            {
+              "name": "ether_type",
+              "label": "EtherType",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 4; placeholder 'e.g: FFFA'; validated when enable != '0': sji_checkhex(val, 1, 4) -> 1-4 hex chars [0-9a-fA-F]+; error LANG_LOOPBACK_DETECTE_ERR_3 'EtherType should be hexadecimal'",
+              "notes": "Input id B_ether_type. Prefilled from initLBDPage response key ether_type. Live export_raw.out stores LBD_ETHER_TYPE=65530 (decimal 0xFFFA), so router likely stores decimal internally while page displays/accepts hex string such as FFFA."
+            },
+            {
+              "name": "vlans",
+              "label": "VLAN ID",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 300; placeholder 'e.g: 0,45,33'; validated when enable != '0': only checks value.length > 0 (no format check in JS; error LANG_LOOPBACK_DETECTE_ERR_4 'must specify VLAN ID')",
+              "notes": "Input id B_vlans. Label LANG_VLAN_ID_TITLE; Add_Head_Tips adds tip 'VLAN ID ' + LANG_LOOPBACK_TEST_PAGE ('Use \\',\\' to separate means untagged (eg. 0, 45, 46)'). Prefilled from initLBDPage response key vlans. Live config LBD_VLAN_TBL contains entries with vid field (live sample vid=0)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#loop_back_config_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id loop_back_config_form action=\"/boaform/getASPdata/formLBD\" method=\"POST\" ajaxForm enabled (no success/fail callbacks). Submit button id loop_back_config_submit class submit_button label default arrLang[lang]['wan_submit'] ('Submit'), class btn-primary. Checks loop_back_config_check: if hidden enable=='0' returns true immediately (skips all field validation); otherwise validates exist_period, cancel_period, ether_type, vlans in that order with MyAlert and focus; returns true. Because ajaxForm_set=1 and no callbacks: response exact 'success' -> MyAlert(LANG_SUBMIT_SUCCESS 'Submit Success'); any other response -> MyAlert(L(data)) if LANG key known else console.log(data). No refresh/reload of status table after submit (loop_back_status table is populated only from initLBDPage on page load)."
+        }
+      ],
+      "notes": "Page has two cards: #loop_back_config_row title LANG_LOOPBACK_TEST ('Loopback Test') with form, and #loop_back_detect_table title LANG_PORT_LOOPBACK_DETECT_STATE ('Port Loopback Detect State') with appended static table headers LANG_PORT ('Port') / LANG_STATUS ('Status') and tbody #loop_back_status. Admin-only in Admin_Sidebar (id diag_loop); absent from User_Sidebar. Related MIB config keys: LBD_ENABLE, LBD_EXIST_PERIOD, LBD_CANCEL_PERIOD, LBD_ETHER_TYPE, and LBD_VLAN_TBL chain with vid entries."
+    },
+    {
+      "id": "port_mirror",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Diagnose_PortMirror_control.js",
+      "title": "Port Mirror",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/PortMirrorPortList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously via OneForAll('getASPdata/PortMirrorPortList',5,0,0,0) inside port_interface_select_init(). Because that function is invoked once for the sport menu row and once for the dport menu row during Auto_Page_generate()/Table_Build_init, the GET fires TWICE on page load (identical request). Response parsed by Page_data_obj_init into key->value; for each pair menu.push([obj_tmp[key], key]) -> dropdown option value attribute = response VALUE and displayed label = response KEY (inverted relative to typical key=label). No live/status sample captured; exact key/value order in router response unknown. Boa binary strings include 'sport', 'dport', 'ifportList: Insufficient args', '/bin/diag rt_mirror init', '/bin/diag rt_mirror set mirroring-port %d mirrored-port %d rx-mirror tx-mirror', '/bin/diag rt_mirror dump'."
+        },
+        {
+          "path": "boaform/getASPdata/initPagePortMirror",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously at document ready via OneForAll('getASPdata/initPagePortMirror',5,0,0,0); response parsed by Page_data_obj_init(port_mirror_page_data, data) and applied with set_obj_data_to_html(port_mirror_page_data). Expected keys include sport and dport (matching hidden input names; values must match option value attributes to update dropdown text via set_obj_data_to_html) and possibly action (e.g. set/del). Related config flag CF_WEB_PORT_MIRROR_EN exists in boa strings. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap, not called from this control file: language_support.js custom_page_init() runs on every page load via getASPdata('custom_page') and populates g_page_cstmfun/g_page_attr. Live sample live-samples/custom_page.txt (and status-samples/custom_page.raw) starts with page_attr=56627201. Bit mapping per language_support.js: bit0 2.4G, bit1 5G, bit9 wifi6 presence (no_wifi6 = !(value & 1<<9)), bit14 diag_iperf, bit15 ap_detect. On live page_attr=56627201 has bit0 set, bit1 clear (no_5G=1), bit9 clear (no_wifi6=1), bit14 clear (no_diag_iperf_test=1), bit15 clear (no_ap_detect=1); the Diagnose JS files themselves do not check no_diag_iperf_test/no_ap_detect. "
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() using OneForAll('getASPdata/FMask',5,0,0,0) (synchronous $.get). FMask_init() appends hidden input csrfMask to every non-login form (or refreshes existing value) and is called by global_control load_js_page() after script load, globally by setTimeout(FMask_init,1000), by Keep_Page_alive() when clicking after >230s, and after every jquery.form ajaxForm response. Diagnose_PortMirror_control.js does not call FMask_init() explicitly; form port_mirror_config_form receives csrfMask from global FMask_init (load_js_page/timeout)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "port_mirror_set",
+          "title": "Set/apply Port Mirroring",
+          "action": "boaform/getASPdata/formPortMirror",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "sport",
+              "label": "Source Port",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "<response value>",
+                  "label": "<response key>"
+                }
+              ],
+              "required": true,
+              "constraints": "Value from PortMirrorPortList response (hidden value = selected option value = obj_tmp[key])",
+              "notes": "APG menu row ['menu','B_sport',label,'sport',port_interface_select_init()] -> hidden input name sport, dropdown items class B_sport. Prefilled by set_obj_data_to_html from initPagePortMirror response key sport."
+            },
+            {
+              "name": "dport",
+              "label": "Destination Port",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "<response value>",
+                  "label": "<response key>"
+                }
+              ],
+              "required": true,
+              "constraints": "Value from PortMirrorPortList response (hidden value = selected option value = obj_tmp[key])",
+              "notes": "APG menu row ['menu','B_dport',label,'dport',port_interface_select_init()] -> hidden input name dport, dropdown items class B_dport. Prefilled from initPagePortMirror response key dport."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "",
+              "options": [
+                {
+                  "value": "set",
+                  "label": "Apply/set port mirror"
+                },
+                {
+                  "value": "del",
+                  "label": "Delete/clear port mirror"
+                }
+              ],
+              "required": true,
+              "constraints": "set or del",
+              "notes": "APG hidden row name action with empty initial value. port_mirror_config_check(submit_action_type) sets PORT_MIRROR_PM.action.val('set') when clicked button prop('id') == 'port_mirror_config_submit', or 'del' when id == 'port_mirror_clear_submit'; logs 'action init error!' otherwise."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#port_mirror_config_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Form id port_mirror_config_form action=\"/boaform/getASPdata/formPortMirror\" method=\"POST\" ajaxForm enabled (no success/fail callbacks) in card #port_mirror_config_row title LANG_PORTMIRROR ('Port Mirror'). Submit button id port_mirror_config_submit class submit_button label arrLang[lang]['wan_submit'] ('Submit'), btn-primary. Click check port_mirror_config_check sets hidden action='set' and returns true; submits POST sport,dport,action=set,csrfMask. Response exact 'success' -> MyAlert(LANG_SUBMIT_SUCCESS); any other response -> MyAlert(L(data)) if translated else console.log(data). Port mirroring configuration change is marked destructive."
+        },
+        {
+          "id": "port_mirror_clear",
+          "title": "Reset/clear Port Mirroring",
+          "action": "boaform/getASPdata/formPortMirror",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "sport",
+              "label": "Source Port",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "<response value>",
+                  "label": "<response key>"
+                }
+              ],
+              "required": true,
+              "constraints": "Value from PortMirrorPortList response",
+              "notes": "Same hidden input as set action; still submitted with current dropdown value."
+            },
+            {
+              "name": "dport",
+              "label": "Destination Port",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "<response value>",
+                  "label": "<response key>"
+                }
+              ],
+              "required": true,
+              "constraints": "Value from PortMirrorPortList response",
+              "notes": "Same hidden input as set action; still submitted with current dropdown value."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "",
+              "options": [
+                {
+                  "value": "set",
+                  "label": "Apply/set port mirror"
+                },
+                {
+                  "value": "del",
+                  "label": "Delete/clear port mirror"
+                }
+              ],
+              "required": true,
+              "constraints": "del",
+              "notes": "Set to 'del' by port_mirror_config_check when #port_mirror_clear_submit is clicked."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init()."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Submit button id port_mirror_clear_submit class submit_button label arrLang[lang]['LANG_RESET'] ('Reset'), class btn-danger. Same form#port_mirror_config_form action formPortMirror method POST; check callback sets hidden action='del' and returns true -> submits POST sport,dport,action=del,csrfMask. Response semantics identical to set (ajaxForm generic success alert / L(data) alert). Destructive (removes port mirroring)."
+        }
+      ],
+      "notes": "Single card/table #port_mirror_config_row title LANG_PORTMIRROR ('Port Mirror'); form fields Source Port, Destination Port, hidden action, two submit buttons (Submit btn-primary and Reset btn-danger). Both Admin_Sidebar and User_Sidebar include Diagnose_PortMirror_control.js (id port_mirror). Port Mirror itself is explicitly considered destructive in the spec guidelines. No live/status samples captured; PortMirrorPortList and initPagePortMirror formats inferred from JS parser + binary strings."
+    },
+    {
+      "id": "diag_self",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Diagnose_Self_control.js",
+      "title": "Self-diagnosis",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/get_pon_debug_status",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by reflash_data() inside oam_omci_log_page() on document ready and again after every set_pon_debug_status form response (success and fail callbacks are both reflash_data). Uses getASPdata('get_pon_debug_status') -> OneForAll('getASPdata/get_pon_debug_status',5,0,0,0). Response parsed by Page_data_obj_init and applied with set_obj_data_to_html; expected key matching hidden switch input name pon_debug_status (0/1) to set checkbox #pon_dbug state and hidden value. Note the card/form is initialized on page ready unconditionally (no g_page_attr gate in JS). No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/tcpdump_status",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "LITERAL URL QUIRK: JS calls getData('/boaform/getASPdata/tcpdump_status'); getData -> OneForAll prefixes '/boaform/' again, producing literal request '/boaform//boaform/getASPdata/tcpdump_status' (double-prefix). Intended/captured-style endpoint is /boaform/getASPdata/tcpdump_status. Called synchronously in download_pcap_init() on page ready and again in refresh_page() (success callback of tcpdump_process) which removes #tcpdump_tools, fetches this status and rebuilds the card. Response parsed by Page_data_obj_init; expected keys: status (0=idle, 1=capturing, 2=capture finished/file available), tcpdump_ifIndex (current interface value), tcpdump_mode (0 Count /1 Rotate), possibly tcpdump_action, plus interface entries whose KEY contains substring 'VID' used to build the interface menu: option value = data[key], displayed label = key. UI: status 0 shows Start; status 1 shows Stop; status 2 shows Start + Download. No live/status sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/get_serial_log_enable",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "LITERAL URL QUIRK: JS calls getData('/boaform/getASPdata/get_serial_log_enable') -> OneForAll prefixes '/boaform/' -> literal '/boaform//boaform/getASPdata/get_serial_log_enable'. Intended endpoint /boaform/getASPdata/get_serial_log_enable. Called synchronously once in serial_log_download_page_init() at document ready. JS only checks serial_log_enable != null && serial_log_enable.indexOf('enable') != -1; if true it builds the Serial Log Download card/form, otherwise that card is not rendered. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/serial_log_download",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "binary",
+          "notes": "Download endpoint triggered on click of button #download_serial_log (label LANG_DOWNLOAD_LOG 'Download Log') inside card #serial_log_download (title LANG_SERIAL_LOG 'Serial Log Download'), only rendered if get_serial_log_enable response contains 'enable'. JS calls get_bin_file('/boaform/getASPdata/serial_log_download', 'serial_log.txt') -> XHR GET responseType blob, saves downloaded file with client-chosen filename 'serial_log.txt'. No query params, no CSRF token, not a form."
+        },
+        {
+          "path": "boaform/getASPdata/diag_log_download",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "binary",
+          "notes": "Download endpoint triggered on click of button #saveLog_btn (label LANG_DOWNLOAD_LOG 'Download Log', class btn-info) in self-diagnosis card #diagPageRow. Button/Table hidden initially (#saveLog_btn_Table.hide()); shown via $('.div_space').show() and $('#saveLog_btn_Table').slideDown() after self_diagnose response has method=='end' (diagnosis completed). JS calls get_bin_file('/boaform/getASPdata/diag_log_download', 'diag_log.tar') -> XHR GET blob, saved as 'diag_log.tar'. No query params, no CSRF token, not a form."
+        },
+        {
+          "path": "boaform/getASPdata/wlan_capture_status",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "LITERAL URL QUIRK: JS calls getData('/boaform/getASPdata/wlan_capture_status') -> literal '/boaform//boaform/getASPdata/wlan_capture_status'. Intended endpoint /boaform/getASPdata/wlan_capture_status. Called synchronously in fresh_action() inside wlan_cap_init(), which runs on page ready ONLY IF g_page_attr.no_wifi6 is truthy. Live custom_page page_attr=56627201 has bit9 clear, so no_wifi6 = !(value & 1<<9) = 1, so this WLAN capture section IS initialized on the live router. Also re-called as fresh_action success callback after every wlan_capture_form response. Response parsed by Page_data_obj_init; expected status key: -1 => hide #wlan_cap and return; 0 => show Start; 1 => show Stop; 2 => show Start + Download and is_download_avaliable=1; any other value => hide #wlan_cap. No live sample captured. Boa binary strings show /proc/wifi_capture handling and /tmp/wlan.cap."
+        },
+        {
+          "path": "boaform/getASPdata/tcpdump_download",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "binary",
+          "notes": "Download endpoint triggered on click of button #tcpdump_download (label LANG_DOWNLOAD_CAPTURE_FILE 'Download Capture File', btn-info) only if saved status data.status == 2. Handler first sets page_map_tcpdump.tcpdump_ifIndex.val(data.tcpdump_ifIndex), then calls get_bin_file('/boaform/getASPdata/tcpdump_download', page_map_tcpdump.tcpdump_ifIndex.val('-name') + '_capture.tar'). NO query parameters are sent; filename = text(label) of the interface_choose dropdown option whose value matches current tcpdump_ifIndex (menu option label was the response KEY containing 'VID', e.g. VID..._capture.tar; if no matching option text then '_capture.tar'). XHR GET blob. No CSRF token, not a form."
+        },
+        {
+          "path": "boaform/getASPdata/wlan_cap_download",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "binary",
+          "notes": "Download endpoint triggered on click of button #wlan_cap_download (label LANG_DOWNLOAD_CAPTURE_FILE 'Download Capture File', btn-info) only if is_download_avaliable == 1 (set when wlan_capture_status returned status==2). JS calls get_bin_file('/boaform/getASPdata/wlan_cap_download', 'wlan.cap') -> XHR GET blob, saved as fixed filename 'wlan.cap'. No query params, no CSRF token, not a form."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap, not called from this control file: language_support.js custom_page_init() runs on every page load via getASPdata('custom_page') and populates g_page_cstmfun/g_page_attr. Live sample live-samples/custom_page.txt (and status-samples/custom_page.raw) starts with page_attr=56627201. Bit mapping per language_support.js: bit0 2.4G, bit1 5G, bit9 wifi6 presence (no_wifi6 = !(value & 1<<9)), bit14 diag_iperf, bit15 ap_detect. On live page_attr=56627201 has bit0 set, bit1 clear (no_5G=1), bit9 clear (no_wifi6=1), bit14 clear (no_diag_iperf_test=1), bit15 clear (no_ap_detect=1); the Diagnose JS files themselves do not check no_diag_iperf_test/no_ap_detect.  On live page_attr=56627201 bit9 clear => g_page_attr.no_wifi6=1 so wlan_cap_init() runs."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() using OneForAll('getASPdata/FMask',5,0,0,0) (synchronous $.get). FMask_init() appends hidden input csrfMask to every non-login form (or refreshes existing value) and is called by global_control load_js_page() after script load, globally by setTimeout(FMask_init,1000), by Keep_Page_alive() when clicking after >230s, and after every jquery.form ajaxForm response. Called explicitly at end of diag_page_init(), wlan_cap_init() (if no_wifi6), and download_pcap_init(); also globally. Because download_pcap_init() runs last in $(document).ready() after serial/tr069/OAM/wlan cards are created, its FMask_init() adds hidden csrfMask to all forms including clear_serial_log, oam_omci_log_form and wlan_mframe_cap_form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "self_diagnose_run",
+          "title": "Start/poll Self-diagnosis",
+          "action": "boaform/getASPdata/self_diagnose",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "method",
+              "label": "Diagnosis method",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Server-driven; one of port_status, wan_status, sys_status, pon_status, wan_params, dns_status, dhcp_config, pppoe_status, route_status, dhcp_status, or 'end' to finish",
+              "notes": "APG hidden row name method value ''. Server response key method parsed into hidden input by set_obj_data_to_html(data_list); JS checks data_list.method == 'end'. method_name_map maps method keys to lang labels for display: port_status->PORT_DIAG ('Port Diagnosis'), wan_status->WAN_CONNECT_DIAG, sys_status->SYS_STATUS_DIAG, pon_status->PON_DIAG, wan_params->WAN_PARAMS_DIAG, dns_status->INTERNET_CONNECT_DIAG, dhcp_config->LAN_CONFIG_DIAG, pppoe_status->PPPoE_DIAG, route_status->ROUTE_DIAG, dhcp_status->DHCP_DIAG. JS also uses id = method + diag_type to build result DOM ids."
+            },
+            {
+              "name": "action",
+              "label": "Diagnosis action state",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Server-driven state token (string; JS checks/keyword uses values like '2','3' and key map 'port_status-2-1')",
+              "notes": "APG hidden row name action value ''. Populated from response key action before each polling POST; result_tips_word_find() looks up key `${method}-${action}-${result}`; known special map only 'port_status-2-1' -> LANG_CHECK_PORT_CONNECT ('Check Port Connect'). Initial click sets method='' and diag_type='diag' but does not clear action/result; start_click_action has guard `if ((action.val() != '2' && action.val() != '3') && method.val().length != 0) return false;` which always passes because method is cleared immediately before."
+            },
+            {
+              "name": "result",
+              "label": "Diagnosis result state",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Server-driven result token",
+              "notes": "APG hidden row name result value ''. Populated from response key result via set_obj_data_to_html and carried back in next pole; used in result_tips_word_find key."
+            },
+            {
+              "name": "diag_type",
+              "label": "Diagnosis phase",
+              "type": "hidden",
+              "default": "diag",
+              "options": [
+                {
+                  "value": "diag",
+                  "label": "Run/continue diagnosis"
+                },
+                {
+                  "value": "fix_check",
+                  "label": "Probe whether Execute Repair is available"
+                },
+                {
+                  "value": "fix",
+                  "label": "Execute repair (used by self_diagnose_repair action)"
+                }
+              ],
+              "required": true,
+              "constraints": "diag | fix_check | fix",
+              "notes": "APG hidden row name diag_type value ''. start_click_action() at Start click sets diag_type='diag' before submitting; diag_action.fix_check() sets diag_type='fix_check', method='', action='', result='' then submits form; #fix_btn handler sets diag_type='fix'. Stored in page_map.diag_type."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#selfDiagForm; wrapper refreshes csrfMask before each callback-triggered resubmit."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id selfDiagForm action=\"/boaform/getASPdata/self_diagnose\" method=\"post\" ajaxForm enabled; FAIL callback (D[5], D[4] success undefined) is str_result_process, so any response other than exact 'success' is processed. Start button id selfDiagStart class submit_button label Key_data_process(\"arrLang[lang]['LANG_DIAGNOSTICS'], ,arrLang[lang]['LANG_START']\") = 'Diagnostics Start', class btn-primary. Click check start_click_action hides .div_space, #saveLog_btn_Table, #fix_space, #fix_btn_Table, clears vs_diag_msg and #diag_space, hides #selfDiagStart_Table, fades #waiting_animation, sets method='' and diag_type='diag', returns true. Request preprocessing in str_result_process(data): replaces '?' with '<br>', tabs with 8x &nbsp;, spaces with &nbsp;, then Page_data_obj_init splits key=value lines. Response keys: method, action, result, vs_diag_msg, fix_check. For diag_type 'diag': if method nonempty and vs_diag_msg defined -> save vs_diag_msg, highlight_key_word() wraps [error]/[warn]/[success]/[normal] tokens in colored spans, diag_action.result() renders into #<method>diag-result item; if method == 'end' -> show .div_space and slideDown #saveLog_btn_Table and #selfDiagStart_Table, call diag_action.fix_check() (sets diag_type='fix_check', method/action/result='' and resubmits; break). Otherwise set_obj_data_to_html(data_list) updates hidden fields and diag_action.load(): id=method+diag_type; if id.length==0 resubmit; else if method.length==0 -> MyAlert('Diagnose is forbidden, please wait for one minute') (likely server-side rate-limit guard); else append result item row with running spinner and submit #selfDiagForm again (server-driven polling loop until method=end). For case 'fix_check': if data_list.fix_check == 1 (loose equality) show #fix_space and #fix_btn_Table. 'success' response would hit generic success path (no callback) and alert LANG_SUBMIT_SUCCESS. Diagnostic phase itself only queries/gathers info, but same endpoint supports fix_check/fix phases (see self_diagnose_repair). No live sample captured; SELF_DIAGNOSE_DISABLE=1 exists in export_raw.out config but JS does not check it (possibly server enforces)."
+        },
+        {
+          "id": "self_diagnose_repair",
+          "title": "Execute Repair (self-diagnose fix phase)",
+          "action": "boaform/getASPdata/self_diagnose",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "method",
+              "label": "Diagnosis method",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Same server-driven method tokens as self_diagnose_run; prefilled from server on polling responses",
+              "notes": "Same hidden input; during fix polling server returns method values again and JS renders title L(method_name_map[method]) + '(Repair)'."
+            },
+            {
+              "name": "action",
+              "label": "Diagnosis action state",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Server-driven state token",
+              "notes": "Same hidden input."
+            },
+            {
+              "name": "result",
+              "label": "Diagnosis result state",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Server-driven result token",
+              "notes": "Same hidden input."
+            },
+            {
+              "name": "diag_type",
+              "label": "Diagnosis phase",
+              "type": "hidden",
+              "default": "fix",
+              "options": [
+                {
+                  "value": "fix",
+                  "label": "Execute repair"
+                },
+                {
+                  "value": "fix_check",
+                  "label": "Check repair availability"
+                }
+              ],
+              "required": true,
+              "constraints": "set to 'fix' by #fix_btn click",
+              "notes": "Same hidden input name diag_type; #fix_btn handler sets page_map.diag_type.val('fix') then submits #selfDiagForm."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init()."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Triggered only when response to fix_check POST had fix_check == 1, which makes #fix_space and #fix_btn_Table visible (button #fix_btn class btn-success label arrLang[lang]['EXECUTE_REPAIR'] 'Execute Repair'). Click handler hides .div_space, #saveLog_btn_Table, #selfDiagStart_Table, #fix_space, #fix_btn_Table, sets diag_type='fix', submits #selfDiagForm, fades #waiting_animation. str_result_process case 'fix' handles polling like diag: renders vs_diag_msg with '(Repair)' appended to item title, shows log/start buttons when method=='end', otherwise updates hidden fields and calls diag_action.load() to resubmit. Destructive=true because Execute Repair can modify/repair router state/config; repair availability is gated by server fix_check response."
+        },
+        {
+          "id": "set_pon_debug_status",
+          "title": "Toggle PON Debug status",
+          "action": "boaform/getASPdata/set_pon_debug_status",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "pon_debug_status",
+              "label": "PON Debug",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Card #oam_omci_log_page title LANG_PON_AUTH_LOG ('Pon Debug Status'); row ['switch','pon_dbug','PON Debug','pon_debug_status'] -> checkbox#pon_dbug.switch-input (label literal 'PON Debug') plus hidden input name pon_debug_status. Card switch std '2' -> checked maps to '1', unchecked to '0'. Prefilled by reflash_data() from get_pon_debug_status response via set_obj_data_to_html."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#oam_omci_log_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Form id oam_omci_log_form action=\"/boaform/getASPdata/set_pon_debug_status\" method=\"post\" ajaxForm enabled with reflash_data as BOTH success (D[4]) and fail (D[5]) callback. Submit button id oam_omci_log_submit class submit_button label default wan_submit 'Submit'. Tips shown: LANG_PON_AUTH_LOG_TIPS1 ('The Pon process will output debug msg to the serial log'), TIPS2 ('Enabling Pon Debug affects system performance.'), TIPS3 ('Disable Pon Debug when it is not needed'). Wrapper: response exact 'success' -> reflash_data(data) (GET get_pon_debug_status and update UI) then MyAlert(LANG_SUBMIT_SUCCESS); any other response -> reflash_data(data) then MyAlert(L(data)) if translated else console.log(data). Marked destructive because toggling PON debug writes debug output to serial log and affects system performance per UI tips."
+        },
+        {
+          "id": "clear_serial_log",
+          "title": "Clear Serial Log",
+          "action": "boaform/getASPdata/clear_serial_log",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#clear_serial_log during download_pcap_init()/global init; form has no other fields."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Card/form only rendered by serial_log_download_page_init() if get_serial_log_enable response contains 'enable'. Form id clear_serial_log action=\"/boaform/getASPdata/clear_serial_log\" method=\"post\" ajaxForm enabled (no custom success/fail callbacks). No submit button in markup; button #sure_clear_serial_log (type button, label L('LANG_CLEAR_SERIAL_LOG') 'Clear Serial Log') shows swal({title:'Clear Serial Log?', icon:'info', buttons:true}); on confirmation (sure truthy) calls $(\"#clear_serial_log\").submit() (jquery.form POST). Response exact 'success' -> MyAlert(LANG_SUBMIT_SUCCESS); other -> MyAlert(L(data)) if known else console.log. Clears serial log (destructive). Sibling button #download_serial_log downloads /boaform/getASPdata/serial_log_download as serial_log.txt."
+        },
+        {
+          "id": "tcpdump_process",
+          "title": "Start/Stop WAN packet capture (tcpdump)",
+          "action": "boaform/getASPdata/tcpdump_process",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "tcpdump_mode",
+              "label": "Capture Mode",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Count"
+                },
+                {
+                  "value": "1",
+                  "label": "Rotate"
+                }
+              ],
+              "required": false,
+              "constraints": "0 Count mode or 1 Rotate mode",
+              "notes": "APG btn-group row ['btn-group','tcpdump_mode',label,'tcpdump_mode',[[0,LANG_COUNT],[1,LANG_ROTATE]]] -> hidden input name tcpdump_mode + two buttons #tcpdump_mode0/#tcpdump_mode1; clicking button sets hidden input value and active classes. Preloaded by set_obj_data_to_html(data) from tcpdump_status response key tcpdump_mode. Tips explain Count mode stops automatically at 5000 packets; Rotate mode rotates dump file 3MB~6MB."
+            },
+            {
+              "name": "tcpdump_ifIndex",
+              "label": "Interface",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Any"
+                },
+                {
+                  "value": "<data[key]>",
+                  "label": "<key containing VID>"
+                }
+              ],
+              "required": false,
+              "constraints": "0 (Any) or one of the dynamically built VID* option values from tcpdump_status",
+              "notes": "APG menu row ['menu','interface_choose',label,'tcpdump_ifIndex',menu_init()] -> hidden input name tcpdump_ifIndex; menu_init always adds option ['0','Any'] then iterates tcpdump_status response keys whose key contains 'VID' and pushes [data[key], key] (option value=response value, label=response key). set_obj_data_to_html preloads from response key tcpdump_ifIndex and updates dropdown text. Tip CAPUTURE_INSTRUCTION3: when interface is Any, LAN-side data is also captured."
+            },
+            {
+              "name": "tcpdump_action",
+              "label": "Capture action",
+              "type": "hidden",
+              "default": "0",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Start capture"
+                },
+                {
+                  "value": "0",
+                  "label": "Stop capture"
+                }
+              ],
+              "required": true,
+              "constraints": "1 start, 0 stop",
+              "notes": "APG hidden row name tcpdump_action value '0'. #tcpdump_start click sets page_map_tcpdump.tcpdump_action.val('1') then clicks hidden #B_tcpdump_submit; #tcpdump_stop click sets val('0') then clicks #B_tcpdump_submit. set_obj_data_to_html(data) from status may also overwrite if key present."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#tcpdump_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Card #tcpdump_tools title LANG_CAPTURE_PACKETS_ON_WAN ('Capture Packets on WAN'), with 3 tips CAPUTURE_INSTRUCTION1..3. Form id tcpdump_form action=\"/boaform/getASPdata/tcpdump_process\" method=\"post\" ajaxForm enabled with success callback refresh_page (D[4]) and fail callback fail_process (D[5]). Hidden submit button id B_tcpdump_submit class submit_button label default wan_submit 'Submit' btn-info has check check_option() returning true; it is hidden (.hide()) and triggered programmatically by Start/Stop buttons. #tcpdump_start (label LANG_START 'Start'), #tcpdump_stop (label LANG_END 'End', btn-danger), #tcpdump_download (label LANG_DOWNLOAD_CAPTURE_FILE, btn-info) hidden initially and shown by status: status 0 start; 1 stop; 2 start+download. On response exact 'success' -> refresh_page() calls download_pcap_init() again (removes #tcpdump_tools, GET tcpdump_status, rebuilds card) and conflict_prevent(), then MyAlert(LANG_SUBMIT_SUCCESS); other response -> fail_process(msg)=MyAlert(msg) and if L(data)!=data also alert translated key. Packet capture is destructive per guidelines."
+        },
+        {
+          "id": "wlan_capture_form",
+          "title": "Start/Stop WLAN frame capture",
+          "action": "boaform/getASPdata/wlan_capture_form",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "w_capture_type",
+              "label": "Capture type",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Management Frame"
+                }
+              ],
+              "required": false,
+              "constraints": "Only option 0 (Management Frame); dropdown disabled",
+              "notes": "APG menu row ['menu','wlan_capture_type',label,'w_capture_type',[[0,LANG_MANAGE_FRAME]]] -> hidden input name w_capture_type; JS sets PM_CAP.w_capture_type.val('0') and adds class 'disabled' to #wlan_capture_type_Link; button #B_wlan_cap is hidden."
+            },
+            {
+              "name": "wlan_capture_action",
+              "label": "Capture action",
+              "type": "hidden",
+              "default": "0",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Start capture"
+                },
+                {
+                  "value": "0",
+                  "label": "Stop capture"
+                }
+              ],
+              "required": true,
+              "constraints": "1 start, 0 stop",
+              "notes": "APG hidden row name wlan_capture_action value '0'. #wlan_cap_start click sets PM_CAP.wlan_capture_action.val('1') then clicks #B_wlan_cap; #wlan_cap_stop click sets val('0'), calls FMask_init() to refresh csrfMask, then clicks #B_wlan_cap."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by FMask_init() into form#wlan_mframe_cap_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Initialized ONLY IF g_page_attr.no_wifi6 truthy (JS: if (g_page_attr.no_wifi6) wlan_cap_init(); live page_attr=56627201 => bit9 clear => no_wifi6=1 => initialized on live). Card #wlan_cap title LANG_WLAN_FRAME_CAP ('WLAN Frame Capture'); form id wlan_mframe_cap_form action=\"/boaform/getASPdata/wlan_capture_form\" method=\"post\" ajaxForm enabled with success callback fresh_action (D[4], no fail callback). Hidden submit button id B_wlan_cap class submit_button label default wan_submit 'Submit' btn-info check return_true() -> true. #wlan_cap_start (LANG_START), #wlan_cap_stop (LANG_END, btn-danger), #wlan_cap_download (LANG_DOWNLOAD_CAPTURE_FILE, btn-info) hidden initially and controlled by GET wlan_capture_status in fresh_action(): status -1 hides #wlan_cap; 0 shows Start; 1 shows Stop; 2 shows Start+Download and sets is_download_avaliable=1. Response semantic: exact 'success' -> fresh_action() (re-fetch status and update buttons) then MyAlert(LANG_SUBMIT_SUCCESS); any other response -> no NM callback, but wrapper alerts MyAlert(L(data)) if translated else console.log(data). Start POST sets w_capture_type=0, wlan_capture_action=1; Stop sets action=0. Boa binary strings show handler writes /proc/wifi_capture and copies /proc/wifi_capture/cap_contents to /tmp/wlan.cap. Destructive (wireless packet capture)."
+        }
+      ],
+      "notes": "Page id diag_self, title LANG_SELF_DIAGNOSE ('Self-diagnosis'), admin-only in Admin_Sidebar. On $(document).ready(): diag_page_init() builds #diagPageRow card/form selfDiagForm and binds #saveLog_btn (download GET diag_log_download) and #fix_btn (Execute Repair); serial_log_download_page_init() conditionally builds #serial_log_download card with clear_serial_log form and buttons #sure_clear_serial_log/#download_serial_log; oam_omci_log_page() always builds #oam_omci_log_page card/form oam_omci_log_form + switch + submit and calls reflash_data(); if (g_page_attr.no_wifi6) wlan_cap_init() builds #wlan_cap card/form; download_pcap_init() removes/destroys and rebuilds #tcpdump_tools card/form tcpdump_form and calls FMask_init(); conflict_prevent() ensures Self-diagnose Start button and tcpdump Start button are mutually disabled based on visibility (#selfDiagStart_Table vs #tcpdump_start css display), and is also called at end of str_result_process and refresh_page. Note hidden #saveLog_btn/#fix_btn visibility: #saveLog_btn_Table hidden initially, shown when self-diagnose response method=='end'; #fix_space/#fix_btn_Table hidden initially, shown when fix_check response fix_check==1. All GET endpoints in this page are read via getASPdata() (normal /boaform/getASPdata/...) or getData('/boaform/getASPdata/...') which double-prefixes '/boaform//boaform/...' as noted. No live/status samples captured for any diag_self endpoint."
+    },
+    {
+      "id": "diag_ap",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Diagnose_AP_Detect_control.js",
+      "title": "AP Detect",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/available_wlan_for_ap_detect",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Called synchronously during AP_Table_init() -> APG.new([...]) before FMask_init() via getASPdata('available_wlan_for_ap_detect') (no sample captured). JS treats response as string and tests data.indexOf('2.4G') != -1 and data.indexOf('5G') != -1. Builds btn-group ap_type options menu: if contains '2.4G' adds ['1','2.4G']; if contains '5G' adds ['0','5G']; if neither (menu.length==0) calls MyAlert(LANG_AP_DETECT_ERROR 'Please turn on WLAN to do AP detect!') and returns empty menu. Note '5G' substring also matches '2.4G'? No, '2.4G' does not contain '5G', fine. Live page_attr=56627201 has bit1 (5G) clear => no_5G=1, so likely only 2.4G is reported/available on live."
+        },
+        {
+          "path": "boaform/getASPdata/wlSiteSurveyTbl_2G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "json",
+          "notes": "Called when user clicks #detect_again button while hidden ap_type value == '1' (2.4G selected). JS does JSON.parse(getASPdata('wlSiteSurveyTbl_2G')) and passes as origin to APG.new_tbl with origin_key_word 'ap_list'; table_generate iterates keys of parsed object whose key contains 'ap_list' and reads object fields ssid, bssid, chan, sdbm for columns SSID, BSSID, LANG_CHANNEL ('Channel'), LANG_SIGNAL_STRENGTH ('Signal (dBm)'). Thus expected JSON shape is an object keyed with entries containing 'ap_list' (e.g. ap_list0, ap_list1, ...) each mapping to an object with ssid/bssid/chan/sdbm (not a JSON array, because table_generate indexes origin[key][contain] directly). No live/status sample captured; no sample in capture-files/live or status-samples."
+        },
+        {
+          "path": "boaform/getASPdata/wlSiteSurveyTbl_5G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "json",
+          "notes": "Called when user clicks #detect_again button while hidden ap_type value != '1' (i.e. '0' for 5G selected). Same JSON.parse and APG.new_tbl handling as wlSiteSurveyTbl_2G (origin_key_word 'ap_list', fields ssid,bssid,chan,sdbm). No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap, not called from this control file: language_support.js custom_page_init() runs on every page load via getASPdata('custom_page') and populates g_page_cstmfun/g_page_attr. Live sample live-samples/custom_page.txt (and status-samples/custom_page.raw) starts with page_attr=56627201. Bit mapping per language_support.js: bit0 2.4G, bit1 5G, bit9 wifi6 presence (no_wifi6 = !(value & 1<<9)), bit14 diag_iperf, bit15 ap_detect. On live page_attr=56627201 has bit0 set, bit1 clear (no_5G=1), bit9 clear (no_wifi6=1), bit14 clear (no_diag_iperf_test=1), bit15 clear (no_ap_detect=1); the Diagnose JS files themselves do not check no_diag_iperf_test/no_ap_detect. "
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() using OneForAll('getASPdata/FMask',5,0,0,0) (synchronous $.get). FMask_init() appends hidden input csrfMask to every non-login form (or refreshes existing value) and is called by global_control load_js_page() after script load, globally by setTimeout(FMask_init,1000), by Keep_Page_alive() when clicking after >230s, and after every jquery.form ajaxForm response. AP_Table_init() calls FMask_init() explicitly at end even though page has no forms; also called globally."
+        }
+      ],
+      "actions": [],
+      "notes": "Page id diag_ap, sidebar title literal 'AP Detect' (Admin_Sidebar and User_Sidebar both include; lang key LANG_AP_DETECT='AP Detect' exists). Card id AP_Search_list title 'AP Detect' (switch std '2' passed as third element in APG.new row ['AP_Search_list','AP Detect','2']). Contents: btn-group row B... ap_type label LANG_BAND ('Band') with dynamic options from available_wlan_for_ap_detect; button #detect_again label LANG_DETECT ('Detect') with style margin-bottom: 8px; div#ap_search_list.table-striped. After building page JS executes PM.ap_type.val('1') (sets hidden input name ap_type to '1'; via Page_map -> set_obj_data_to_html highlights matching button value 1/2.4G if it exists), binds #detect_again click -> detect(), calls FMask_init(). detect() empties #ap_search_list and re-renders table via APG.new_tbl from JSON endpoint chosen by PM.ap_type.val()=='1' ? wlSiteSurveyTbl_2G : wlSiteSurveyTbl_5G. No POST actions on this page; AP table initially empty until Detect clicked. No live samples captured."
+    },
+    {
+      "id": "diag_iperf",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Diagnose_Iperf_Test_control.js",
+      "title": "Iperf Test",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/getWlanCliDetailInfo",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "amp_keyvalue",
+          "notes": "Called synchronously by status_refresh() inside iperf_test_page_init() on page load, again every 1s after iperf test form response via msg_process (setTimeout(status_refresh,1000)), and on click of #status_refresh ('Refresh'). Uses getASPdata('getWlanCliDetailInfo'). Parsing in JS: response.split('\\n'); for each line replace '&' with '\\n'; break at first line not containing substring 'host'; Page_data_obj_init(tmpobj,line) parses k=v lines; keeps records where tmpobj['online']=='1' keyed 'mac-'+tmpobj['mac']; renders table #sta_list header ['Name','IP','BSSID'] with fields host, ip, mac (3rd column labelled BSSID actually holds client mac field). Row click toggles td_select and via table_mapping ['','',PM.mac,''] sets hidden input mac to 3rd column text (mac) when selected, clears to '' when deselected. Expected each newline-delimited record is amp_keyvalue like host=...&ip=...&mac=...&online=1. Live/status sample files live-samples/getWlanCliDetailInfo.txt and status-samples/getWlanCliDetailInfo.raw are empty (0 bytes); live-samples/wirelessClientList.txt is a different endpoint/format not used here."
+        },
+        {
+          "path": "boaform/getASPdata/iperfTestStatus",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Called synchronously by status_refresh() on page init, after formIperfTest response (msg_process), and on #status_refresh click via getASPdata('iperfTestStatus'). Response is plain status text displayed as $('#iperf_test_status').text('Test Status: ' + status). JS checks status.indexOf('DONE') != -1 to show #download_test_data button (else hides it), and start_check() blocks starting when $('#iperf_test_status').text().indexOf('RUN') != -1 (so statuses like RUNNING/DONE expected). status_refresh() hides #download_test_data at start and clears PM.mac.val('') at end. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/getIperfRecord",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "binary",
+          "notes": "Download endpoint triggered on click of button #download_test_data (label 'Download Test Data', hidden until iperfTestStatus contains 'DONE'). JS calls get_bin_file('/boaform/getASPdata/getIperfRecord', 'iperf_record.txt') -> XHR GET blob, saved with fixed client filename 'iperf_record.txt'. No query params, no CSRF token, not a form."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap, not called from this control file: language_support.js custom_page_init() runs on every page load via getASPdata('custom_page') and populates g_page_cstmfun/g_page_attr. Live sample live-samples/custom_page.txt (and status-samples/custom_page.raw) starts with page_attr=56627201. Bit mapping per language_support.js: bit0 2.4G, bit1 5G, bit9 wifi6 presence (no_wifi6 = !(value & 1<<9)), bit14 diag_iperf, bit15 ap_detect. On live page_attr=56627201 has bit0 set, bit1 clear (no_5G=1), bit9 clear (no_wifi6=1), bit14 clear (no_diag_iperf_test=1), bit15 clear (no_ap_detect=1); the Diagnose JS files themselves do not check no_diag_iperf_test/no_ap_detect. "
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() using OneForAll('getASPdata/FMask',5,0,0,0) (synchronous $.get). FMask_init() appends hidden input csrfMask to every non-login form (or refreshes existing value) and is called by global_control load_js_page() after script load, globally by setTimeout(FMask_init,1000), by Keep_Page_alive() when clicking after >230s, and after every jquery.form ajaxForm response. Diagnose_Iperf_Test_control.js does not call FMask_init() explicitly; form#iperf_test_form gets csrfMask from global FMask_init (load_js_page/timeout)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "iperf_test_start",
+          "title": "Start Iperf Test for selected client",
+          "action": "boaform/getASPdata/formIperfTest",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "mac",
+              "label": "Selected device MAC",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "constraints": "MAC address of an online client selected by clicking a row in #sta_list; must be non-empty (start_check alerts 'Please select a device')",
+              "notes": "APG hidden row name mac value ''. Populated by row click in #sta_list table: table_mapping ['','',PM.mac,''] maps third displayed column (mac/BSSID column) to PM.mac.val(td_data) when row selected, or '' when deselected. status_refresh() calls PM.mac.val('') after table rebuild, clearing selection."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected by global FMask_init() into form#iperf_test_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Page card #iperf_test_page title 'Iperf Test' (sidebar title literal 'Iperf Test'; LANG_IPERF_TEST='Iperf Test'); tips rows IPERF_TEST_INSTRUCTION1..4. Form row: ['form','iperf_test_form','action=\"/boaform/getASPdata/formIperfTest\"method=\"POST\"','1', , msg_process] — note generated HTML lacks a space between quoted action value and method attribute, but browser HTML parser recovers and sets method=\"POST\", and jquery.form reads form method attr -> POST urlencoded. ajaxForm enabled with FAIL callback msg_process (D[4] undefined, D[5]=msg_process): response exact 'success' -> generic success path only (no callback) MyAlert(LANG_SUBMIT_SUCCESS); any other response -> msg_process(data): setTimeout(status_refresh,1000) and MyAlert(data) (server message shown raw). Submit button id iperf_test_start class submit_button label 'Start' class btn-primary; click check start_check(): if #iperf_test_status text contains 'RUN' -> MyAlert('Iperf is running') return false; if PM.mac.val()=='' -> MyAlert('Please select a device') return false; else true -> base_control_js_generate fades waiting animation and submits form. Other buttons: #status_refresh ('Refresh', btn-info style) calls status_refresh(); #download_test_data ('Download Test Data') only shown when iperfTestStatus contains 'DONE' and downloads getIperfRecord. Table #sta_list populated from online==1 records of getWlanCliDetailInfo; row selection required. Not marked destructive (diagnostic speed test/record, no persistent config change), though it runs an iperf server and consumes bandwidth/CPU."
+        }
+      ],
+      "notes": "Page id diag_iperf, admin-only in Admin_Sidebar (sidebar entry uses literal 'Iperf Test' title with id diag_iperf; absent from User_Sidebar). Card #iperf_test_page plus appended #iperf_test_status div, #sta_list table, and Online Device heading. Note live page_attr=56627201 has bit14 clear => no_diag_iperf_test=1 per language_support bit mapping, but Diagnose_Iperf_Test_control.js does not check g_page_attr.no_diag_iperf_test (probably menu/firmware custom may hide/disable elsewhere; sidebar static includes it). No live/status samples for these endpoints except empty getWlanCliDetailInfo files."
+    }
+  ]
+}

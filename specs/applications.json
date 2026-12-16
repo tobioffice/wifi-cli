@@ -1,0 +1,2881 @@
+{
+  "group": "applications",
+  "pages": [
+    {
+      "id": "app_voip",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Application_VOIP_control.js",
+      "title": "VOIP Basic Settings",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/asp_voip_e8c_get",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/asp_voip_e8c_get',5,0,0,0) in $(document).ready and again by after_success() after each successful voip_e8c_set POST. Page_data_obj_init() parses key=value lines into VOIP_PAGE; set_obj_data_to_html() fills all matching fields (servertype, register_addr/port, backupreg_addr/port, proxy0_*, proxy1_*, port1_*/port2_* switches/text/passwords). If VOIP_PAGE['port2_account_enable'] is undefined, control_port2_display() hides the Line 2 heading and fields (#B_port2_account_enable_Table etc). No sample response captured in capture-files/live or capture-files/status-samples (related new_asp_voip_e8c_get.raw is 0 bytes)."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), after load_js_page(), after every ajaxForm response, and explicitly after generating popup forms). Value placed in hidden input name='csrfMask' in every form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "voip_basic_save",
+          "title": "Save VOIP Basic Settings",
+          "action": "boaform/admin/voip_e8c_set",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "servertype",
+              "label": "Server Type",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "IMS SIP",
+                  "label": "IMS SIP"
+                },
+                {
+                  "value": "Soft Switch SIP",
+                  "label": "Soft Switch SIP"
+                }
+              ],
+              "required": false,
+              "notes": "Row ['menu','B_servertype',LANG_SERVER_TYPE,'servertype',...]. Prefilled from GET servertype; no client validation."
+            },
+            {
+              "name": "register_addr",
+              "label": "Primary SIP Register Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars (HTML maxlength)",
+              "notes": "Field id B_register_addr; no client-side validation in Basic_Config_Check. HTML maxlength=32."
+            },
+            {
+              "name": "register_port",
+              "label": "Port (Primary SIP Register)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only and integer 10-65535 (checked in port_check_list loop)",
+              "notes": "Field id B_register_port. HTML maxlength=32."
+            },
+            {
+              "name": "backupreg_addr",
+              "label": "Standby SIP Register Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars",
+              "notes": "Field id B_backupreg_addr. HTML maxlength=32."
+            },
+            {
+              "name": "backupreg_port",
+              "label": "Port (Standby SIP Register)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only and integer 10-65535 (port_check_list)",
+              "notes": "Field id B_backupreg_port. HTML maxlength=32."
+            },
+            {
+              "name": "proxy0_addr",
+              "label": "Primary SIP Proxy Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars",
+              "notes": "Field id B_proxy0_addr. HTML maxlength=32."
+            },
+            {
+              "name": "proxy0_subscribe_enable",
+              "label": "Enable Subscribe (Primary SIP Proxy)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name proxy0_subscribe_enable; 0/1. Row label LANG_ENABLE + Subscribe."
+            },
+            {
+              "name": "proxy0_port",
+              "label": "Primary SIP Proxy Port",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required; empty or not integer 1-65535 rejected (sji_checkdigitrange 1..65535) with message 'Primary SIP Proxy Port is invalid'",
+              "notes": "Field id B_proxy0_port. HTML maxlength=32."
+            },
+            {
+              "name": "proxy0_obEnable",
+              "label": "Enable Outbound Proxy (Primary SIP Proxy)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name proxy0_obEnable; 0/1; label LANG_ENABLE + ',' + LANG_OUTBOUND + ',' + LANG_PROXY."
+            },
+            {
+              "name": "proxy0_obAddr",
+              "label": "Outbound Proxy Address (Primary SIP Proxy)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars",
+              "notes": "Field id B_proxy0_obAddr. HTML maxlength=32."
+            },
+            {
+              "name": "proxy0_obPort",
+              "label": "Outbound Proxy Port (Primary SIP Proxy)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only and integer 10-65535 (port_check_list)",
+              "notes": "Field id B_proxy0_obPort. HTML maxlength=32."
+            },
+            {
+              "name": "proxy0_domain_name",
+              "label": "SIP Domain",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars",
+              "notes": "Field id B_proxy0_domain_name. HTML maxlength=32."
+            },
+            {
+              "name": "proxy0_reg_expire",
+              "label": "Register Expire (sec)",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required; empty or not integer 10-86400 rejected with alert 'Primary SIP Proxy Register Expire out of range [10-86400]!'",
+              "notes": "Field id B_proxy0_reg_expire. HTML maxlength=32."
+            },
+            {
+              "name": "proxy1_enable",
+              "label": "Standby SIP Enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name proxy1_enable; 0/1. Cross-field check: if proxy1_enable=='1' then at least one of port1_account_enable/port2_account_enable must be '1'."
+            },
+            {
+              "name": "proxy1_subscribe_enable",
+              "label": "Enable Subscribe (Standby SIP Proxy)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name proxy1_subscribe_enable; 0/1."
+            },
+            {
+              "name": "proxy1_addr",
+              "label": "Standby SIP Proxy Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars",
+              "notes": "Field id B_proxy1_addr. HTML maxlength=32."
+            },
+            {
+              "name": "proxy1_port",
+              "label": "Standby SIP Proxy Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be integer 1-65535 (checked only when non-empty)",
+              "notes": "Field id B_proxy1_port. HTML maxlength=32."
+            },
+            {
+              "name": "proxy1_obEnable",
+              "label": "Enable Outbound Proxy (Standby SIP Proxy)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name proxy1_obEnable; 0/1."
+            },
+            {
+              "name": "proxy1_obAddr",
+              "label": "Outbound Proxy Address (Standby SIP Proxy)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars",
+              "notes": "Field id B_proxy1_obAddr. HTML maxlength=32."
+            },
+            {
+              "name": "proxy1_obPort",
+              "label": "Outbound Proxy Port (Standby SIP Proxy)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only and integer 10-65535 (port_check_list)",
+              "notes": "Field id B_proxy1_obPort. HTML maxlength=32."
+            },
+            {
+              "name": "proxy1_domain_name",
+              "label": "SIP Domain (Standby SIP Proxy)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars",
+              "notes": "Field id B_proxy1_domain_name. HTML maxlength=32."
+            },
+            {
+              "name": "proxy1_reg_expire",
+              "label": "Register Expire (sec) (Standby SIP Proxy)",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required unconditionally; empty or not integer 10-86400 rejected with alert 'Standby SIP Proxy Register Expire out of range [10-86400]!'",
+              "notes": "Field id B_proxy1_reg_expire. HTML maxlength=32."
+            },
+            {
+              "name": "port1_account_enable",
+              "label": "Enable (Line 1 User Account)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name port1_account_enable; 0/1."
+            },
+            {
+              "name": "port1_number",
+              "label": "User Number (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars; duplicate check with port2_number only if input max_voip_ports=='2' (that input is not rendered in this form, so check normally skipped)",
+              "notes": "Field id B_port1_number. HTML maxlength=32."
+            },
+            {
+              "name": "port1_login_id",
+              "label": "User Account / Login (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 64 chars",
+              "notes": "Field id B_port1_login_id. HTML maxlength=64."
+            },
+            {
+              "name": "port1_password",
+              "label": "User Password (Line 1)",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "max 64 chars; no JS-side encoding/base64 (posted raw urlencoded)",
+              "notes": "Field id B_port1_password; prefilled from GET response raw. HTML maxlength=64."
+            },
+            {
+              "name": "port2_account_enable",
+              "label": "Enable (Line 2 User Account)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name port2_account_enable; 0/1. Entire Line 2 block hidden by control_port2_display() if GET omits port2_account_enable; also removed by language_support.js no_voip2 (page_attr bit 18)."
+            },
+            {
+              "name": "port2_number",
+              "label": "User Number (Line 2)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 32 chars",
+              "notes": "Field id B_port2_number; hidden with Line 2 block when unsupported. HTML maxlength=32."
+            },
+            {
+              "name": "port2_login_id",
+              "label": "User Account / Login (Line 2)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "max 64 chars",
+              "notes": "Field id B_port2_login_id; hidden with Line 2 block when unsupported. HTML maxlength=64."
+            },
+            {
+              "name": "port2_password",
+              "label": "User Password (Line 2)",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "max 64 chars; no JS-side encoding/base64 (posted raw urlencoded)",
+              "notes": "Field id B_port2_password; hidden with Line 2 block when unsupported. HTML maxlength=64."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form Basic_Config_form rendered by Auto_Page_generate with ajaxForm_set='1' and success callback after_success (fail undefined). Submit button id Basic_Config_Submit label default wan_submit='Submit'. Basic_Config_Check() runs before submit: proxy0_port required 1-65535; proxy1_port optional 1-65535; proxy0_reg_expire and proxy1_reg_expire required 10-86400; if proxy1_enable==1 and both account enables !=1 shows '... need account' alert (uses arrLang['LNAG_PROXY'] typo key); duplicate port numbers check references non-existent input max_voip_ports (skipped); register_port/backupreg_port/proxy0_obPort/proxy1_obPort optional 10-65535. Response: ajaxForm treats literal data=='success' as success -> calls after_success() (which re-GETs asp_voip_e8c_get and reapplies fields; also does $('textarea').val(VOIP_PAGE['dialplan']) although no textarea exists on this page) then MyAlert(L('LANG_SUBMIT_SUCCESS')='Submit Success'); any other response alerts L(data) or console.log. Live file differs from fw snapshot copy: live maxlength is 32 on register/backupreg/proxy addresses/domains and port numbers (fw copy had 63 + conditional .isp.example suffix), and live has no g_page_cstmfun show_sip_address_suffix code. No JS base64/encode64/decode64 usage in this control file; GET values applied raw and POST fields sent raw (passwords in type=password inputs). Sidebar visibility gated by page_attr no_voip (bit 3) removing Application_VOIP_control.js link."
+        }
+      ],
+      "notes": "Sidebar entry app_voip in both Admin_Sidebar and User_Sidebar using Application_VOIP_control.js (Admin_Sidebar also serves subadmin/page_priv=2 with CF_WEB_SIDEBAR_BLACKLIST_SUBADMIN). Page has one card Basic_Config_row ('VOIP Basic Settings') and one form Basic_Config_form. Init GET asp_voip_e8c_get populates all fields; after_success refetches. No edit/delete/reboot actions. Password fields are posted in clear urlencoded form; no base64/obfuscation in JS."
+    },
+    {
+      "id": "app_voipadv",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Application_VOIP_Adv_control.js",
+      "title": "VOIP Advance Settings",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/asp_voip_e8c_get",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/asp_voip_e8c_get',5,0,0,0) in $(document).ready and again in after_success() after successful POST to voip2_e8c_set. Same shared VoIP config endpoint used by the VOIP Basic page; Page_data_obj_init parses key=value lines into VOIP_PAGE and set_obj_data_to_html() fills all advance fields (sipPort, rtpPort, packetTime, dtmfMode, rfc2833_payload, switches, caller_id, tone_of_country, timers, preced0-3, digitmap_enable, maxMatch_enable, dialplan textarea, line-1 call features). No sample response captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), after load_js_page(), after every ajaxForm response, and explicitly after generating popup forms). Value placed in hidden input name='csrfMask' in every form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "voip_adv_save",
+          "title": "Save VOIP Advance Settings",
+          "action": "boaform/admin/voip2_e8c_set",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "sipPort",
+              "label": "SIP Local Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only and integer 10-65535 (port_check_list)",
+              "notes": "Field id B_sipPort. LANG_LOCAL + LANG_PORT. HTML maxlength=5."
+            },
+            {
+              "name": "rtpPort",
+              "label": "RTP Start Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only and integer 10-65535 (port_check_list)",
+              "notes": "Field id B_rtpPort. Label LANG_START_PORT. HTML maxlength=5."
+            },
+            {
+              "name": "packetTime",
+              "label": "Packet Time",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 5; no client-side numeric validation in Adv_Config_Check",
+              "notes": "Field id B_packetTime. HTML maxlength=5."
+            },
+            {
+              "name": "dtmfMode",
+              "label": "DTMF Mode",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "RFC2833",
+                  "label": "RFC2833"
+                },
+                {
+                  "value": "SIP INFO",
+                  "label": "SIP INFO"
+                },
+                {
+                  "value": "Inband",
+                  "label": "Inband"
+                },
+                {
+                  "value": "DTMF_delete",
+                  "label": "DTMF_delete"
+                }
+              ],
+              "required": false,
+              "notes": "Row ['menu','B_dtmfMode','DTMF ,LANG_MODE','dtmfMode',...]; prefilled from GET."
+            },
+            {
+              "name": "rfc2833_payload",
+              "label": "RFC2833 payload",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only (sji_checkdigit2), no range check",
+              "notes": "Field id B_rfc2833_payload. HTML maxlength=5."
+            },
+            {
+              "name": "echo_cancellation",
+              "label": "Echo Suppression Settings (LEC)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name echo_cancellation; 0/1; row label LANG_LEC."
+            },
+            {
+              "name": "useVad",
+              "label": "VAD",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name useVad; 0/1."
+            },
+            {
+              "name": "useT38",
+              "label": "T.38",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name useT38; 0/1."
+            },
+            {
+              "name": "syncphonetime",
+              "label": "Sync Phone time",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name syncphonetime; 0/1."
+            },
+            {
+              "name": "caller_id",
+              "label": "Caller ID Mode",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "FSK_BELLCORE",
+                  "label": "FSK_BELLCORE"
+                },
+                {
+                  "value": "FSK_ETSI",
+                  "label": "FSK_ETSI"
+                },
+                {
+                  "value": "FSK_BT",
+                  "label": "FSK_BT"
+                },
+                {
+                  "value": "FSK_NTT",
+                  "label": "FSK_NTT"
+                },
+                {
+                  "value": "DTMF",
+                  "label": "DTMF"
+                }
+              ],
+              "required": false,
+              "notes": "Row ['menu','B_caller_id',LANG_CALLER_ID_MODE,'caller_id',...]."
+            },
+            {
+              "name": "tone_of_country",
+              "label": "Region",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "USA",
+                  "label": "USA"
+                },
+                {
+                  "value": "UK",
+                  "label": "UK"
+                },
+                {
+                  "value": "AUSTRALIA",
+                  "label": "AUSTRALIA"
+                },
+                {
+                  "value": "HK",
+                  "label": "HK"
+                },
+                {
+                  "value": "JAPAN",
+                  "label": "JAPAN"
+                },
+                {
+                  "value": "SWEDEN",
+                  "label": "SWEDEN"
+                },
+                {
+                  "value": "GERMANY",
+                  "label": "GERMANY"
+                },
+                {
+                  "value": "FRANCE",
+                  "label": "FRANCE"
+                },
+                {
+                  "value": "TW",
+                  "label": "TW"
+                },
+                {
+                  "value": "BELGIUM",
+                  "label": "BELGIUM"
+                },
+                {
+                  "value": "FINLAND",
+                  "label": "FINLAND"
+                },
+                {
+                  "value": "ITALY",
+                  "label": "ITALY"
+                },
+                {
+                  "value": "CHINA",
+                  "label": "CHINA"
+                },
+                {
+                  "value": "INDIA",
+                  "label": "INDIA"
+                },
+                {
+                  "value": "BRAZIL",
+                  "label": "BRAZIL"
+                }
+              ],
+              "required": false,
+              "notes": "Live firmware list has 15 regions; fw snapshot copy also had CHILE and LK but live Application_VOIP_Adv_control.js removed them."
+            },
+            {
+              "name": "SessionExpireTimer",
+              "label": "Session Expire (sec)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only (sji_checkdigit2)",
+              "notes": "Field id B_SessionExpireTimer. HTML maxlength=32."
+            },
+            {
+              "name": "flash_hook_time_min",
+              "label": "Flash Time, min(80ms)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only (no range check in JS)",
+              "notes": "Field id B_flash_hook_time_min. HTML maxlength=5."
+            },
+            {
+              "name": "flash_hook_time",
+              "label": "Flash Time, max(2000ms)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only (no range check in JS)",
+              "notes": "Field id B_flash_hook_time. HTML maxlength=5."
+            },
+            {
+              "name": "off_hook_alarm",
+              "label": "Dial Tone Duration (sec)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only",
+              "notes": "Field id B_off_hook_alarm; LANG_OFF_HOOK_ALARM. HTML maxlength=32."
+            },
+            {
+              "name": "auto_dial",
+              "label": "Short digit timer (sec)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only",
+              "notes": "Field id B_auto_dial. HTML maxlength=32."
+            },
+            {
+              "name": "InterDigitTimerLong",
+              "label": "Long digit timer (sec)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only",
+              "notes": "Field id B_InterDigitTimerLong. HTML maxlength=32."
+            },
+            {
+              "name": "BusyToneTimer",
+              "label": "Busy tone Duration (sec)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only",
+              "notes": "Field id B_BusyToneTimer. HTML maxlength=32."
+            },
+            {
+              "name": "HangingReminderToneTimer",
+              "label": "Howler tone Duration (sec)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only",
+              "notes": "Field id B_HangingReminderToneTimer. HTML maxlength=32."
+            },
+            {
+              "name": "RegisterRetryInterval",
+              "label": "Register retry interval",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only",
+              "notes": "Field id B_RegisterRetryInterval. HTML maxlength=32."
+            },
+            {
+              "name": "HeartbeatMode",
+              "label": "Heart beat Mode",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto"
+                },
+                {
+                  "value": "1",
+                  "label": "Passive Option"
+                },
+                {
+                  "value": "2",
+                  "label": "Active Register"
+                },
+                {
+                  "value": "3",
+                  "label": "Active Option"
+                }
+              ],
+              "required": false,
+              "notes": "Row ['menu','B_HeartbeatMode',LANG_HEART_BEAT_MODE,'HeartbeatMode',...]."
+            },
+            {
+              "name": "HeartbeatCycle",
+              "label": "Heart beat cycle [0: Disable]",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only",
+              "notes": "Field id B_HeartbeatCycle. HTML maxlength=32."
+            },
+            {
+              "name": "NoAnswerTimer",
+              "label": "No Answer Timer [0: Disable]",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional; if non-empty must be digits only",
+              "notes": "Field id B_NoAnswerTimer. HTML maxlength=32."
+            },
+            {
+              "name": "preced0",
+              "label": "Codec Priority 1",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "G711-ulaw"
+                },
+                {
+                  "value": "1",
+                  "label": "G711-alaw"
+                },
+                {
+                  "value": "2",
+                  "label": "G729"
+                },
+                {
+                  "value": "3",
+                  "label": "G722"
+                }
+              ],
+              "required": false,
+              "notes": "Row ['menu','B_preced0','Priority, 1','preced0',...]. Adv_Config_Check rejects duplicate values across preced0..preced3 (all four must be distinct; value '4' NULL option is commented out in JS)."
+            },
+            {
+              "name": "preced1",
+              "label": "Codec Priority 2",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "G711-ulaw"
+                },
+                {
+                  "value": "1",
+                  "label": "G711-alaw"
+                },
+                {
+                  "value": "2",
+                  "label": "G729"
+                },
+                {
+                  "value": "3",
+                  "label": "G722"
+                }
+              ],
+              "required": false,
+              "notes": "Must differ from preced0 and preced2/preced3 (value '4' exception unreachable from UI)."
+            },
+            {
+              "name": "preced2",
+              "label": "Codec Priority 3",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "G711-ulaw"
+                },
+                {
+                  "value": "1",
+                  "label": "G711-alaw"
+                },
+                {
+                  "value": "2",
+                  "label": "G729"
+                },
+                {
+                  "value": "3",
+                  "label": "G722"
+                }
+              ],
+              "required": false,
+              "notes": "Must differ from other preced values."
+            },
+            {
+              "name": "preced3",
+              "label": "Codec Priority 4",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "G711-ulaw"
+                },
+                {
+                  "value": "1",
+                  "label": "G711-alaw"
+                },
+                {
+                  "value": "2",
+                  "label": "G729"
+                },
+                {
+                  "value": "3",
+                  "label": "G722"
+                }
+              ],
+              "required": false,
+              "notes": "Must differ from other preced values; duplicate error LANG_APP_VOIP2_ERR 'Broadband telephone advanced setting error, same setting in different priority sequence!'"
+            },
+            {
+              "name": "digitmap_enable",
+              "label": "Dial plan enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name digitmap_enable; 0/1; row label LANG_DAIL_PLAN_ENABLE."
+            },
+            {
+              "name": "maxMatch_enable",
+              "label": "Max match",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name maxMatch_enable; 0/1; row label LANG_MAX_MATCH."
+            },
+            {
+              "name": "dialplan",
+              "label": "Dial Plan",
+              "type": "textarea",
+              "default": "",
+              "required": false,
+              "constraints": "No maxlength; raw text",
+              "notes": "Element id dialplan. Prefilled on page init and after_success via $('textarea').val(VOIP_PAGE['dialplan']) / set_obj_data_to_html() textarea branch (set_obj_data_to_html finds textarea[name=dialplan]). No JS encoding/escaping; posted raw."
+            },
+            {
+              "name": "polarity_reversal_l1",
+              "label": "Polarity Reversal (Line 1)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name polarity_reversal_l1; 0/1."
+            },
+            {
+              "name": "send_gain_l1",
+              "label": "Send gain (dB) (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation in Adv_Config_Check",
+              "notes": "Field id B_send_gain_l1. HTML maxlength=32."
+            },
+            {
+              "name": "recv_gain_l1",
+              "label": "Recv gain (dB) (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation in Adv_Config_Check",
+              "notes": "Field id B_recv_gain_l1. HTML maxlength=32."
+            },
+            {
+              "name": "call_waiting_l1",
+              "label": "Call Waiting (Line 1)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name call_waiting_l1; 0/1."
+            },
+            {
+              "name": "call_conference_l1",
+              "label": "3PTY Conference (Line 1)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name call_conference_l1; 0/1."
+            },
+            {
+              "name": "hot_line_enable_l1",
+              "label": "HotLine Enable (Line 1)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name hot_line_enable_l1; 0/1."
+            },
+            {
+              "name": "hot_line_tm_l1",
+              "label": "HotLine Timeout (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Field id B_hot_line_tm_l1. HTML maxlength=32."
+            },
+            {
+              "name": "hot_line_num_l1",
+              "label": "Hot Line Number (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Field id B_hot_line_num_l1. HTML maxlength=32."
+            },
+            {
+              "name": "uc_forward_enable_l1",
+              "label": "Uncondition Forward (Line 1)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name uc_forward_enable_l1; 0/1."
+            },
+            {
+              "name": "uc_forward_l1",
+              "label": "Uncondition Forward Num (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Field id B_uc_forward_l1. HTML maxlength=32."
+            },
+            {
+              "name": "busy_forward_enable_l1",
+              "label": "Busy Forward (Line 1)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name busy_forward_enable_l1; 0/1."
+            },
+            {
+              "name": "busy_forward_l1",
+              "label": "Busy Forward Num (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Field id B_busy_forward_l1. HTML maxlength=32."
+            },
+            {
+              "name": "na_forward_enable_l1",
+              "label": "No Answer Forward (Line 1)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name na_forward_enable_l1; 0/1."
+            },
+            {
+              "name": "na_forward_l1",
+              "label": "No Answer Forward Num (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Field id B_na_forward_l1. HTML maxlength=32."
+            },
+            {
+              "name": "na_forward_time_l1",
+              "label": "No Answer Forward Time (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Field id B_na_forward_time_l1. HTML maxlength=32."
+            },
+            {
+              "name": "call_trans_enable_l1",
+              "label": "Call Transfer (Line 1)",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name call_trans_enable_l1; 0/1."
+            },
+            {
+              "name": "unat_call_trans_l1",
+              "label": "Unattend Transfer (E, F, 0~9) (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Field id B_unat_call_trans_l1. HTML maxlength=32."
+            },
+            {
+              "name": "at_call_trans_l1",
+              "label": "Attend Transfer (E, F, 0~9) (Line 1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Field id B_at_call_trans_l1. HTML maxlength=32."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form Adv_Config_form action /boaform/admin/voip2_e8c_set POST; ajaxForm_set='1' with success callback after_success (fail undefined). Submit id Adv_Config_Submit label default 'Submit'. Adv_Config_Check: (1) rejects duplicate codec priority selections among preced0..preced3 (except value '4', not present in UI) with LANG_APP_VOIP2_ERR; (2) sipPort/rtpPort optional but if non-empty must be digits only and 10-65535; (3) NUM_CHECK_LIST items (rfc2833_payload, SessionExpireTimer, flash_hook_time_min, flash_hook_time, off_hook_alarm, auto_dial, InterDigitTimerLong, BusyToneTimer, HangingReminderToneTimer, RegisterRetryInterval, HeartbeatCycle, NoAnswerTimer) if non-empty must be digits only (sji_checkdigit2), no numeric range check; packetTime/gains/line-1 forward numbers/timers not validated. Response: data=='success' -> after_success() re-GETs asp_voip_e8c_get and reapplies values, then alert 'Submit Success'; otherwise alert L(data) or console.log. Live firmware file REMOVED the VOIP interface config section present in the fw snapshot tree: no VOIP_Interface row/form, no GET voip_interface_get / get_ALL_rt_interface, and no POST boaform/getASPdata/voip_interface_set (fields signalling_ifindex/media_ifindex) in live JS. No JS-side base64/encoding; raw urlencoded POST. Page link removed by page_attr no_voip (bit 3); admin-only."
+        }
+      ],
+      "notes": "Sidebar app_voipadv only in Admin_Sidebar (Application_VOIP_Adv_control.js); Admin_Sidebar also used for subadmin with CF_WEB_SIDEBAR_BLACKLIST_SUBADMIN. Single card/form. after_success only refetches GET (does not restore textarea? Page sets textarea from GET on init; after success set_obj_data_to_html updates textarea because its textarea fallback branch writes val for textarea[name=dialplan])."
+    },
+    {
+      "id": "app_igmp",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Application_Multicast_Setting_control.js",
+      "title": "Multicast Setting",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/igmproxyList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called at script evaluation time (before document ready) by IGMP_interface_select_init() while building IGMP_Page: OneForAll('getASPdata/igmproxyList'). Response parsed by Page_data_obj_init into key=value lines; each entry becomes menu option [value=response value, label=response key] for ext_if4. If raw response contains 'nolist', IGMP_Proxy_row is hidden by click handler in ready. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/get_wan_name_list2",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called at script evaluation time by MLD_interface_select_init() while building MLD_Page: OneForAll('getASPdata/get_wan_name_list2'). Key=value lines -> menu options [value=response value, label=response key] for MLD ext_if. Raw response containing 'nolist' hides MLD_Proxy_row. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/listWanName",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by IPTV_Table_init() in document ready and again in after_IPTV_success() after a successful multicast VLAN mapping POST. Response parsed by Page_data_obj_init; each value split on '&': tmp[0]=interface name, tmp[1]=multicast VLAN (displayed blank if '0'). Rendered as table rows in #IPTV_List (columns Interface, Multicast Vlan) and used to prefill popup fields on row click. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/get_IGMP_Status",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called once in document ready; parsed by Page_data_obj_init into IGMP_Page_data then set_obj_data_to_html() populates the IGMP snooping/proxy controls (expected keys snoop, daemon4, ext_if4). No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/get_MLD_Status",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called once in document ready; parsed into MLD_Page_data then set_obj_data_to_html() populates MLD controls (expected keys MLD_snoop, daemon, ext_if). No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), after load_js_page(), after every ajaxForm response, and explicitly after generating popup forms). Value placed in hidden input name='csrfMask' in every form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "igmp_snooping_save",
+          "title": "Save IGMP Snooping Configuration",
+          "action": "boaform/getASPdata/formIgmpSnooping",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "snoop",
+              "label": "IGMP Snooping Enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Auto_Page_generate ['switch',...] row: checkbox UI + hidden input with this name; card declares switch std '2' so Page_switch_std=['0','1']; set_obj_data_to_html() sets hidden val '0'/'1' and checkbox checked state from GET response."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form IGMP_SNOOPING_FORM, card IGMP_SNOOPING_ROW ('IGMP Snooping Configuration'); form row ['form','IGMP_SNOOPING_FORM',...,'1'] has ajaxForm_set='1' but NO success/fail callbacks. Submit id IGMP_snooping_submit default label 'Submit'; no check function. Response: literal 'success' -> alert LANG_SUBMIT_SUCCESS; other data -> alert L(data) if lang key exists else console.log. No field re-read after submit."
+        },
+        {
+          "id": "igmp_proxy_save",
+          "title": "Save IGMP Proxy Configuration",
+          "action": "boaform/getASPdata/formIgmproxy",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "daemon4",
+              "label": "IGMP Proxy Enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Auto_Page_generate ['switch',...] row: checkbox UI + hidden input with this name; card declares switch std '2' so Page_switch_std=['0','1']; set_obj_data_to_html() sets hidden val '0'/'1' and checkbox checked state from GET response."
+            },
+            {
+              "name": "ext_if4",
+              "label": "Interface",
+              "type": "select",
+              "default": "",
+              "options": [],
+              "required": false,
+              "notes": "Options populated at script load from GET boaform/getASPdata/igmproxyList (menu entry [obj[key], key] => option value=response value, label=response key). No hardcoded options. If igmproxyList contains 'nolist', #IGMP_Proxy_row is hidden. Visibility of #B_ext_if4_Table parent div toggled on click: hidden when daemon4=='0', shown otherwise."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form IGMP_PROXY_FORM, card IGMP_Proxy_row ('IGMP Proxy'); ajaxForm_set='1', no callbacks. Submit id IGMP_Proxy_Submit default 'Submit'; no check function. Response literal 'success' -> alert Submit Success; else L(data)/console. Page card hidden if igmproxyList returns nolist."
+        },
+        {
+          "id": "mld_snooping_save",
+          "title": "Save MLD Snooping",
+          "action": "boaform/getASPdata/formMLDSnooping",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "MLD_snoop",
+              "label": "MLD Snooping Enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Auto_Page_generate ['switch',...] row: checkbox UI + hidden input with this name; card declares switch std '2' so Page_switch_std=['0','1']; set_obj_data_to_html() sets hidden val '0'/'1' and checkbox checked state from GET response."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form MLD_Snooping_form, card MLD_Snooping_row ('MLD Snooping'); ajaxForm_set='1', no callbacks. Submit id MLD_Snooping_Submit default 'Submit'; no check. Literal 'success' -> alert Submit Success; else L(data)/console."
+        },
+        {
+          "id": "mld_proxy_save",
+          "title": "Save MLD Proxy Configuration",
+          "action": "boaform/getASPdata/formMLDProxy",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "daemon",
+              "label": "MLD Proxy Enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Auto_Page_generate ['switch',...] row: checkbox UI + hidden input with this name; card declares switch std '2' so Page_switch_std=['0','1']; set_obj_data_to_html() sets hidden val '0'/'1' and checkbox checked state from GET response."
+            },
+            {
+              "name": "ext_if",
+              "label": "Interface",
+              "type": "select",
+              "default": "",
+              "options": [],
+              "required": false,
+              "notes": "Options populated at script load from GET boaform/getASPdata/get_wan_name_list2 (value=response value, label=response key). If response contains 'nolist', #MLD_Proxy_row hidden. #B_ext_if_Table parent div visibility toggled on click: hidden when daemon=='0', shown otherwise."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form MLD_Proxy_form, card MLD_Proxy_row ('MLD Proxy'); ajaxForm_set='1', no callbacks. Submit id MLD_Proxy_Submit default 'Submit'; no check. Response literal 'success' -> alert Submit Success; else L(data)/console."
+        },
+        {
+          "id": "iptv_mcast_vlan_save",
+          "title": "Set Multicast VLAN for an IPTV/WAN interface (popup opened by clicking IPTV table row)",
+          "action": "boaform/getASPdata/formMcastVlanMapping",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "WanName",
+              "label": "Interface name (selected row)",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "constraints": "Text of first <td> of clicked IPTV row",
+              "notes": "Computed in IPTV_flow_window_init click handler: var WanName = $(this).children('td').eq(0).text(); pushed as ['hidden','WanName',WanName]."
+            },
+            {
+              "name": "if_index",
+              "label": "Interface index (computed)",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "constraints": "parseInt(WanName[0]) - 1 (first character of interface display name minus 1)",
+              "notes": "Computed in click handler: var if_index = parseInt(WanName[0]) - 1; pushed as ['hidden','if_index',if_index]. Assumes WanName starts with a digit (e.g. '1_...' -> 0); yields NaN for non-numeric first char."
+            },
+            {
+              "name": "mVlan",
+              "label": "<WanName> (dynamic label = interface name; multicast VLAN field)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Blank clears/unset (allowed); non-blank must pass sji_checkdigit and parseInt(v) >=0 and < 4096 (0..4095); error LANG_INVALID_VLAN_ID='Invalid VLAN ID!' or LANG_INVALID_VLAN_RANGE3 (key missing in LANG_new_en.js -> undefined)",
+              "notes": "Row ['text','M_'+WanName,WanName,'mVlan'] => input id='M_'+WanName, name='mVlan', no maxlength (row length 4). Prefilled after generation with existing row cell value via $(\"input[name='mVlan']\").val(mVlan) (cell shown blank when original 0)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Popup created on clicking any tr.justhover row in #IPTV_List: flow_table_generate({id:'IPTV_MVlan_Config', name:L('LANG_MULTICAST_VLAN_TITLE')='Multicast VLAN (blank indicates no setting)', height:'300px'}) then Auto_Page_generate of dynamic MVlan_Page (form IPTV_MVlan_form, action /boaform/getASPdata/formMcastVlanMapping) and FMask_init(). Form row has ajaxForm_set='1', success callback after_IPTV_success. Submit id flow_submit check CheckValue, default label 'Submit'. CheckValue returns true on empty; otherwise check_IPTV_vlan. Response data=='success' -> after_IPTV_success(): closes popup via $('.layui-layer-close2').click(), calls IPTV_Table_init() (re-GET listWanName), calls IPTV_flow_window_init() (off('click') on .justhover then re-bind), then ajaxForm_init shows 'Submit Success'. Other response -> alert L(data)/console."
+        }
+      ],
+      "notes": "Sidebar app_igmp only in Admin_Sidebar (Application_Multicast_Setting_control.js), title literal 'Multicast Setting'. Page has 3 Auto_Page_generate cards: IGMP_Page (IGMP Snooping + IGMP Proxy), MLD_Page (MLD Snooping + MLD Proxy), IPTV_Page (IPTV read-only table). IGMP/MLD interface GETs fire during script evaluation before ready; listWanName/get_IGMP_Status/get_MLD_Status in ready. Click handler on .container-fluid toggles ext_if4/ext_if visibility from daemon4/daemon values and hides IGMP_Proxy_row/MLD_Proxy_row when respective list response contained 'nolist'; invoked immediately via $('.container-fluid').click(). Rendered by Auto_Page_generate: submit buttons are type=button and call $(form).submit() via JS."
+    },
+    {
+      "id": "app_nat",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Application_Advanced_NAT_control.js (admin) / Application_Advanced_NAT_u_control.js (user)",
+      "title": "Advance NAT",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/GetAlgTypes",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously in $(document).ready and again in Server_Add_success() after every successful ALG/DMZ/Virtual Server form submit: Page_data_obj_init(ALG_DMZ_data, OneForAll('getASPdata/GetAlgTypes')) then set_obj_data_to_html(ALG_DMZ_data). Feeds ALG switches (ftp_algonoff,tftp_algonoff,h323_algonoff,rtsp_algonoff,l2tp_algonoff,ipsec_algonoff,sip_algonoff,pptp_algonoff) and DMZ fields dmzcap, ip. Called in both admin file and _u user file (which has no ALG UI but still populates DMZ). No sample captured; export_raw.out shows MIB_IP_ALG_FTP/TFTP/H323/IRC/RTSP/L2TP/IPSEC/SIP/PPTP all 1, DMZ_ENABLE=0, DMZ_IP=0.0.0.0, DMZ_WAN=65535."
+        },
+        {
+          "path": "boaform/getASPdata/virtualSvrList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by Virtual_Server_List_init() in ready and again in Server_Add_success() after ALG/DMZ/Virtual Server add/delete success. Page_data_obj_init() parses key=value lines; keys containing 'rml' are table rows whose value is '&'-split into [0] Server Name, [1] External IP Address, [2] External IP Address prefix length, [3] External Start Port, [4] External End Port, [5] Protocol code (1 TCP, 2 UDP, 4 TCP/UDP), [6] Server IP Address, [7] Source Port (lanPort). Each rendered tr gets hidden input name=<key> (key contains 'rml') inside form Virtual_Server_list_form; row click toggles td_select and hidden val 1/0. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), after load_js_page(), after every ajaxForm response, and explicitly after generating popup forms). Value placed in hidden input name='csrfMask' in every form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "alg_save",
+          "title": "Save ALG (Application Layer Gateway) switches (admin file only)",
+          "action": "boaform/getASPdata/formALGOnOff",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "ftp_algonoff",
+              "label": "ftp",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Label is literal 'ftp' (Key_data_process passes plain 'ftp'); hidden input name ftp_algonoff, 0/1."
+            },
+            {
+              "name": "tftp_algonoff",
+              "label": "tftp",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name tftp_algonoff, 0/1."
+            },
+            {
+              "name": "h323_algonoff",
+              "label": "h323",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name h323_algonoff, 0/1."
+            },
+            {
+              "name": "rtsp_algonoff",
+              "label": "rtsp",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name rtsp_algonoff, 0/1."
+            },
+            {
+              "name": "l2tp_algonoff",
+              "label": "l2tp",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name l2tp_algonoff, 0/1."
+            },
+            {
+              "name": "ipsec_algonoff",
+              "label": "ipsec",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name ipsec_algonoff, 0/1."
+            },
+            {
+              "name": "sip_algonoff",
+              "label": "sip",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name sip_algonoff, 0/1."
+            },
+            {
+              "name": "pptp_algonoff",
+              "label": "pptp",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name pptp_algonoff, 0/1."
+            },
+            {
+              "name": "apply",
+              "label": "Apply flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Hardcoded ['hidden','apply','1'] inside ALG_Config_form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "ONLY present in Application_Advanced_NAT_control.js (admin); absent from _u user control file. Card Adv_NAT_ALG_row ('ALG'), form ALG_Config_form action /boaform/getASPdata/formALGOnOff POST, ajaxForm_set='1', success callback Server_Add_success (fail undefined). Submit id ALG_Config_Submit label default 'Submit'; no check function. Success data=='success' -> Server_Add_success(): refetches virtualSvrList and GetAlgTypes, re-renders list/fields, clicks .layui-layer-close2 if present, then ajaxForm alerts 'Submit Success'. Other response alerts L(data)/console. Note ALG config dump also has MIB_IP_ALG_IRC not exposed by UI."
+        },
+        {
+          "id": "dmz_save",
+          "title": "Save DMZ Host configuration",
+          "action": "boaform/getASPdata/formDMZ",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "dmzcap",
+              "label": "DMZ Host",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name dmzcap (row id B_dmzcap); 0/1. Toggles visibility of #B_ip_Table parent div on .container-fluid click (slideDown when '1', slideUp otherwise)."
+            },
+            {
+              "name": "ip",
+              "label": "DMZ Host IP Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Validated only when dmzcap=='1' via checkHostIP($('input[name=ip]'),1): non-empty, valid IPv4 dotted decimal, not loopback, first octet 1-223, octets 2-3 0-255, last octet 0-254 (checkHostIP errors LANG_CHECK_IP_ERR_1..7). Not checked when dmzcap!='1'.",
+              "notes": "Row ['text','B_ip',LANG_DMZ_IP_ADDRESS_TITLE,'ip','15']; HTML maxlength=15. Prefilled from GetAlgTypes key ip. No hidden action field in DMZ form. Config snapshot also has DMZ_WAN=65535 but UI does not expose a WAN/interface field. HTML maxlength=15."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Present in both admin and _u user files. Card Adv_NAT_DMZ_row ('DMZ Hosts'), form DMZ_form action /boaform/getASPdata/formDMZ POST, ajaxForm_set='1', success callback Server_Add_success. Submit id DMZ_Submit label default 'Submit', check check_dmz_ip. Success data=='success' -> Server_Add_success() re-fetches virtualSvrList and GetAlgTypes, applies values, closes popup if any, alert 'Submit Success'. Other -> alert L(data)/console."
+        },
+        {
+          "id": "virtual_server_delete",
+          "title": "Delete selected Virtual Server (port-forwarding) rules",
+          "action": "boaform/admin/formVrtsrv",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "delete",
+              "required": true,
+              "notes": "Hardcoded ['hidden','action','delete'] inside Virtual_Server_list_form."
+            },
+            {
+              "name": "<key> for each virtualSvrList response key containing 'rml'",
+              "label": "Selected virtual server row marker",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Name = exact response key matching /rml/ (e.g. whatever virtualSvrList returns; exact index naming not guessed); value '1' if row selected (tr has class td_select), '0' if toggled off after selection, '' if never clicked",
+              "notes": "Dynamically appended in Virtual_Server_List_init(): '<input type=\"hidden\" name=\"'+key+'\">' inside a hidden td of each row inside form Virtual_Server_list_form. Row click toggles class td_select and sets the row's hidden input val('1') or val('0'). Unclicked rows submit empty value."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Present in both admin and _u files. Form Virtual_Server_list_form action /boaform/admin/formVrtsrv method='post' (lowercase), ajaxForm_set='1', success callback Server_Add_success. #Virtual_Server_Del button (label 'Delete Selected', btn-danger) click handler: shows #waiting_animation, sets $.ajaxSettings.async=true, submits #Virtual_Server_list_form via jQuery submit() (ajaxForm intercept). No confirmation dialog. Success -> Server_Add_success() re-GETs virtualSvrList and GetAlgTypes, closes popup, alerts Submit Success. No edit action exists; add is separate popup form."
+        },
+        {
+          "id": "virtual_server_add",
+          "title": "Add Virtual Server (port-forwarding) rule (popup)",
+          "action": "boaform/admin/formVrtsrv",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "cusSrvName",
+              "label": "Server Name",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required 1-60 chars; sji_checkstrnor regex /^[a-zA-Z0-9%@.,~+=_*&()\\[\\]:]+$/; focus+alert LANG_SERVER_NAME + ' ' + LANG_IS_INVALID on failure",
+              "notes": "Row ['text','Server_Name',LANG_SERVER_NAME,'cusSrvName'] (no maxlength attr). No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "remotehost",
+              "label": "External IP Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional: empty allowed; if non-empty must pass sji_checkvip (IPv4 dotted decimal, first octet 1-255 not 0, last octet 1-254, not 127.x.x.x)",
+              "notes": "Row ['text','External_IP_Addr',LANG_EXTERNAL_IP_ADDRESS,'remotehost'] (no maxlength attr). No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "IpPrefixLen",
+              "label": "External IP Address prefix length",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required integer 1-32: getDigit(val,1) rejects >32 or <=0 (empty -> getDigit returns -1 -> rejected); alert LANG_EXTERNAL_IP_PREFIX_LENGTH + invalid",
+              "notes": "Row ['text','External_IP_prefix',LANG_EXTERNAL_IP_PREFIX_LENGTH,'IpPrefixLen','2']; HTML maxlength=2. HTML maxlength=2."
+            },
+            {
+              "name": "wanStartPort",
+              "label": "External Start Port",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required integer 1-65535 (sji_checkdigitrange 1,65535)",
+              "notes": "Row ['text','External_start_port',LANG_EXTERNAL_START_PORT,'wanStartPort']; no maxlength attr. No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "wanEndPort",
+              "label": "External End Port",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required integer between wanStartPort value and 65535 (sji_checkdigitrange(parseInt(wanStartPort),65535))",
+              "notes": "Row ['text','External_end_port',LANG_EXTERNAL_END_PORT,'wanEndPort']; no maxlength attr. No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "protoType",
+              "label": "Protocol",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "4",
+                  "label": "TCP/UDP"
+                },
+                {
+                  "value": "1",
+                  "label": "TCP"
+                },
+                {
+                  "value": "2",
+                  "label": "UDP"
+                }
+              ],
+              "required": true,
+              "notes": "Row ['menu','Protocol_type',LANG_PROTOCOL,'protoType',[[4,TCP/UDP],[1,TCP],[2,UDP]]]. Default set to '1' (TCP) by set_obj_data_to_html({protoType:'1'}) when popup opens."
+            },
+            {
+              "name": "serverIp",
+              "label": "Server IP Address",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required valid IPv4 via sji_checkvip (same constraints: dotted decimal, first octet 1-255 not 0, last octet 1-254, rejects 127.x.x.x)",
+              "notes": "Row ['text','Server_IP_Addr',LANG_SERVER_IP_ADDR,'serverIp']; no maxlength attr. No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "lanPort",
+              "label": "Source Port (internal/LAN port)",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required integer 1-65535 (sji_checkdigitrange 1,65535)",
+              "notes": "Row ['text','Server_Port',LANG_SOURCE_PORT,'lanPort']; no maxlength attr. No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "vrtenable",
+              "label": "Virtual server enable",
+              "type": "hidden",
+              "default": "1",
+              "required": true,
+              "notes": "Hardcoded ['hidden','vrtenable','1']."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "add",
+              "required": true,
+              "notes": "Hardcoded ['hidden','action','add']."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Present in both admin and _u files. #Virtual_Server_Add button (label 'Add') click opens popup flow_table_generate({id:'Virtual_Server_Page_Add', name:L('LANG_NAT_VIRTUAL_SERVER_CONFIGURATION')='Virtual Server Configuration'}) then Auto_Page_generate(Add_Page), FMask_init(), set_obj_data_to_html({protoType:'1'}). Form Virtual_Server_Add_form action /boaform/admin/formVrtsrv method='post', ajaxForm_set='1', success callback Server_Add_success (fail undefined). Submit id Add_submit label 'Add', check Server_Add_check. Success data=='success' -> Server_Add_success(): reloads virtualSvrList, closes popup (.layui-layer-close2 click), re-GETs GetAlgTypes and reapplies, alert 'Submit Success'. Other response alerts L(data)/console. No edit action/UI exists."
+        }
+      ],
+      "notes": "Sidebar id app_nat appears in Admin_Sidebar with Application_Advanced_NAT_control.js (3 cards: ALG, DMZ Hosts, Virtual Server Configuration) and in User_Sidebar with Application_Advanced_NAT_u_control.js (2 cards: DMZ Hosts, Virtual Server Configuration; identical DMZ/virtual-server code, no ALG form/action/GET? It still calls GetAlgTypes to populate DMZ). Admin_Sidebar also serves subadmin with CF_WEB_SIDEBAR_BLACKLIST_SUBADMIN. Live Application_Advanced_NAT_control.js has minor validation hardening vs fw snapshot: remotehost condition combined but equivalent; IpPrefixLen now rejects <=0 as well as >32 (empty invalid). DMZ visibility: .container-fluid click handler in Global_event_monitor shows/hides #B_ip_Table parent div based on dmzcap hidden value, called immediately. Server_Add_success used as success callback for all 4 forms incl delete and add; it unconditionally calls both Virtual_Server_List_init() and GetAlgTypes refetch. Virtual server table rows inserted with raw response values (no HTML escaping)."
+    },
+    {
+      "id": "app_mqtt",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Application_MQTT_control.js",
+      "title": "MQTT",
+      "init_requests": [
+        {
+          "path": "boaform//boaform/getASPdata/getMqttConfig",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "QUIRK: Pageinit() calls getData('/boaform/getASPdata/getMqttConfig'); getData() delegates to OneForAll(target,...) which unconditionally prepends '/boaform/' (language_support.js: target = '/boaform/' + target), producing literal runtime URL /boaform//boaform/getASPdata/getMqttConfig (double slash/prefix). Intended endpoint is /boaform/getASPdata/getMqttConfig. Called in document ready and as BOTH success and fail callback of formMqttConfig. Response parsed by Page_data_obj_init key=value lines; set_obj_data_to_html() fills mqttConnectStatus, mqttEnable switch, mqttAddr, mqttUserName, mqttPassword. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), after load_js_page(), after every ajaxForm response, and explicitly after generating popup forms). Value placed in hidden input name='csrfMask' in every form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "mqtt_config_save",
+          "title": "Save MQTT Configuration",
+          "action": "boaform/getASPdata/formMqttConfig",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "mqttConnectStatus",
+              "label": "Status",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Not Connected"
+                },
+                {
+                  "value": "1",
+                  "label": "Connected"
+                }
+              ],
+              "required": false,
+              "notes": "Menu row ['menu','connect_status',LANG_STATUS,'mqttConnectStatus',[[0,LANG_NOT_CONNECTED],[1,LANG_CONNECTED]]]; on ready $('#connect_status_Link').addClass('disabled') makes the dropdown read-only display; hidden input still exists and is serialized with the form."
+            },
+            {
+              "name": "mqttEnable",
+              "label": "MQTT Enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name mqttEnable; 0/1. Present in live firmware JS; fw snapshot copy had this switch commented/removed."
+            },
+            {
+              "name": "mqttAddr",
+              "label": "Server Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 64; no client-side validation in JS",
+              "notes": "Field id mqtt_addr; label concatenation LANG_SERVER + ', ' + LANG_ADDRESS => 'Server Address'. HTML maxlength=64."
+            },
+            {
+              "name": "mqttUserName",
+              "label": "Username",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation; present in live JS only (removed in fw snapshot copy)",
+              "notes": "Field id mqtt_username. HTML maxlength=32."
+            },
+            {
+              "name": "mqttPassword",
+              "label": "Password",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Field id mqtt_password; rendered as type='text' (NOT type='password'), so value is visible in clear text. Present in live JS only (removed in fw snapshot copy)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form mqttForm action /boaform/getASPdata/formMqttConfig POST, ajaxForm_set='1', BOTH success callback Pageinit and fail callback Pageinit (row ends '1', Pageinit, Pageinit). Submit id mqttConfigSubmit default label 'Submit'; no check function. Pageinit() re-GETs getMqttConfig (with double-prefix quirk) and reapplies values. Response data=='success' -> Pageinit() then alert 'Submit Success'; other data -> Pageinit() then alert L(data) if known else console.log(data). No destructive actions."
+        }
+      ],
+      "notes": "Sidebar id app_mqtt appears in both Admin_Sidebar and User_Sidebar using Application_MQTT_control.js (title literal 'MQTT'); link removed by language_support.js page_attr no_mqtt (bit 5) when disabled. Live firmware adds mqttEnable/mqttUserName/mqttPassword fields compared to fw snapshot tree copy (which has comment 'removed by wzx' and only mqttAddr). Page calls Pageinit() in ready and FMask_init() after Auto_Page_generate. No sample response captured."
+    },
+    {
+      "id": "app_other",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Application_Others_control.js",
+      "title": "Others",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/showDNSTable",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by DDNS_Table_List_init() in document ready and after every successful DDNS submit (after_Add_success for DDNS_form/DDNS_Add_form). Response parsed by Page_data_obj_init into DDNS_Lits: ddnsEnable=<0|1> plus rows with keys containing 'rml' whose values are '&'-split into [0] Hostname, [1] Username, [2] Service, [3] Interface. set_obj_data_to_html({ddnsEnable: DDNS_Lits['ddnsEnable']}) syncs the switch. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/get_wan_name_list",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously TWICE on page load: (1) at script evaluation time when building UPnP_Page via UPnP_interface_choose_init() (before document ready), and (2) during $(document).ready when DDNS_window_init() builds Add_Page via DDNS_interface_choose_init(). Response lines 'name&value' parsed: name=split[0], value=split[1]; menu entries become [value, name] (option value=second part, label=first part). 'nolist' sentinel: DDNS menu falls back to only ['LAN','LAN/br0'] (value 'LAN', label 'LAN/br0'), UPnP menu returns [] and #UPnP_Page_row hidden by container click handler. Global get_wan_name_list_data overwritten by second call."
+        },
+        {
+          "path": "boaform/getASPdata/get_UPnP_Page_data",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by UPnP_Page_init() in ready and again as success callback of formUpnp POST. Parsed into UPnP_Page_data; set_obj_data_to_html() fills daemon switch and ext_if menu (expected keys daemon, ext_if matching config snapshot UPNP=0, UPNP_EXT_ITF=65535). No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/USB_Page_data_init",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by USB_function_page_init() in ready and after USB operations (Process_Method branches). Parsed into USB_state_data. If USB_PORT is undefined or '0', function returns (no USB UI). Otherwise renders USB_Page card showing 'USB Status: '+arrLang[lang][USB_state_data.USB_state]; if USB_state=='LANG_CONNECTED' renders USB config/unmount/storage forms and calls listUsbDevices; else shows Refresh button. Also checks usbPrinterNm/usbPrinterMk presence to render USB Printer card. set_obj_data_to_html(USB_state_data) fills fields at end. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/listUsbDevices",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called only when USB_state_data.USB_PORT is non-zero and USB_state_data.USB_state=='LANG_CONNECTED' inside USB_function_page_init(). Page_data_obj_init() parses key=value lines into USB_List; loop_of_list() (function declared inside the connected branch) builds menu options [key,key] using only the response keys, used for both usbdev (USB Partition Selection) and saveDir (USB remote download file storage directory) menus. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/get_Ftp_Page_data",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by Ftp_Page_init() in ready and again as success callback of formFtp POST. Parsed into Ftp_Page_data; if any of EnableFtp, FtpName, FtpPasswd is undefined, Ftp_Page_row is removed from DOM and function returns; else set_obj_data_to_html() fills fields and FMask_init() runs. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/get_Samba_Page_data",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by Samba_Page_init() in ready and again as success callback of formSamba POST. Parsed into Samba_Page_data; if any of EnableSamba, SambaName, SambaPasswd is undefined, Samba_Page_row is removed and function returns; else set_obj_data_to_html() fills fields and FMask_init() runs. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), after load_js_page(), after every ajaxForm response, and explicitly after generating popup forms). Value placed in hidden input name='csrfMask' in every form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "ddns_enable_toggle",
+          "title": "Enable/disable DDNS service (switch click auto-submits formDDNS with action=sw)",
+          "action": "boaform/getASPdata/formDDNS",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "ddnsEnable",
+              "label": "Enable DDNS Service",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name ddnsEnable; 0/1; checkbox id enable_DDNS. Click handler on #enable_DDNS waits 50ms then shows #waiting_animation, sets input[name='action'] to 'sw', submits #DDNS_form, and immediately resets input[name='action'] to 'rm'."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "rm",
+              "required": true,
+              "notes": "Initial hidden action='rm'; set to 'sw' immediately before form submit for toggle (reset to 'rm' right after submit() returns)."
+            },
+            {
+              "name": "<key> for each showDNSTable row key containing 'rml'",
+              "label": "Dynamic DDNS row selection markers",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Dynamically rendered inside DDNS table rows (inside DDNS_form) as <input type='hidden' name='<key>'>; value '1' when row selected, '0' toggled off, '' untouched. Included in serialization on every DDNS_form submit including toggle."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form DDNS_form action /boaform/getASPdata/formDDNS POST, ajaxForm_set='1', success callback after_Add_success. No submit button in main form; the only controls are switch #enable_DDNS, Add popup button #DDNS_Add and Delete button #DDNS_Del. Success data=='success' -> after_Add_success(): DDNS_Table_List_init() re-GETs showDNSTable, closes layer if open, then 'Submit Success' alert. Other data -> alert L(data)/console."
+        },
+        {
+          "id": "ddns_delete_selected",
+          "title": "Delete selected DDNS entries",
+          "action": "boaform/getASPdata/formDDNS",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "rm",
+              "required": true,
+              "notes": "Set to 'rm' by #DDNS_Del click handler (and is initial default)."
+            },
+            {
+              "name": "ddnsEnable",
+              "label": "Enable DDNS Service",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name ddnsEnable, 0/1 submitted with current value."
+            },
+            {
+              "name": "<key> for each showDNSTable row key containing 'rml'",
+              "label": "Selected DDNS row marker",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Name = exact response key containing /rml/; value '1' if row selected (tr.td_select), '0' if toggled off, '' if untouched",
+              "notes": "Row click toggles td_select class and sets its hidden input value 1/0. Rendered by DDNS_Table_List_init()."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "#DDNS_Del button (label 'Delete Selected', btn-danger) click shows #waiting_animation, sets input[name='action']='rm', sets $.ajaxSettings.async=true, submits #DDNS_form. No confirmation dialog. Success -> after_Add_success() re-fetches showDNSTable, closes layer, alert Submit Success."
+        },
+        {
+          "id": "ddns_add",
+          "title": "Add dynamic DNS entry (popup)",
+          "action": "boaform/getASPdata/formDDNS",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "provider",
+              "label": "DDNS Provider",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "oray",
+                  "label": "oray.com"
+                },
+                {
+                  "value": "dyndns",
+                  "label": "DynDNS.org"
+                },
+                {
+                  "value": "tzo",
+                  "label": "TZO"
+                },
+                {
+                  "value": "noip",
+                  "label": "No-IP"
+                },
+                {
+                  "value": "gnudip",
+                  "label": "GnuDIP"
+                }
+              ],
+              "required": false,
+              "notes": "Row ['menu','B_provider',LANG_DDNS_PROVIDER,'provider',...]. Default set to 'oray' when popup opens. Click handler on #DDNS_Page_Add shows/hides credential pairs per selected provider (clicking any dropdown item inside popup bubbles and refreshes visibility)."
+            },
+            {
+              "name": "hostname",
+              "label": "Hostname",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required 1-32 chars sji_checkpswnor (/^[a-zA-Z0-9%@.,~+=_*&\\s()\\[\\]:]+$/); error LANG_ADD_DDNS_ERR_1='Please enter a valid hostname'",
+              "notes": "Row ['text','B_hostname',LANG_HOSTNAME,'hostname'] (no maxlength attr). No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "ifname",
+              "label": "Interface",
+              "type": "select",
+              "default": "",
+              "options": [],
+              "required": false,
+              "notes": "Menu ['menu','B_ifname',LANG_INTERFACE,'ifname',DDNS_interface_choose_init()]. Options: first ['LAN','LAN/br0'] -> option value 'LAN', label 'LAN/br0' (label/value quirk), plus entries from GET boaform/getASPdata/get_wan_name_list where each line 'name&value' -> option value=split[1], label=split[0]. Default set to 'LAN' when popup opens."
+            },
+            {
+              "name": "orayusername",
+              "label": "Username (oray)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Validated if provider=='oray': sji_checkpswnor(val,0,32) (regex requires >=1 char despite min 0); error LANG_ADD_DDNS_ERR_2",
+              "notes": "Row ['text','B_orayusername',LANG_USERNAME,'orayusername']; visible only when provider=oray, but NOT disabled when hidden -> still serialized and submitted for all providers. No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "oraypassword",
+              "label": "Password (oray)",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "Validated if provider=='oray': sji_checkpswnor(val,0,32) (requires >=1 char); error LANG_ADD_DDNS_ERR_3",
+              "notes": "Row ['password','B_oraypassword',LANG_PASSWORD,'oraypassword']. Hidden via $().hide() for other providers but still enabled/submitted. No maxlength attr. HTML maxlength=null."
+            },
+            {
+              "name": "dynusername",
+              "label": "Username (dyndns)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Validated if provider=='dyndns': sji_checkpswnor(val,0,32); error LANG_ADD_DDNS_ERR_2",
+              "notes": "Row ['text','B_dynusername',LANG_USERNAME,'dynusername']; hidden for non-dyndns but submitted. No maxlength attr. No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "dynpassword",
+              "label": "Password (dyndns)",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "Validated if provider=='dyndns': sji_checkpswnor(val,0,32); error LANG_ADD_DDNS_ERR_3",
+              "notes": "Row ['password','B_dynpassword',LANG_PASSWORD,'dynpassword']; hidden but submitted. No maxlength attr. HTML maxlength=null."
+            },
+            {
+              "name": "tzoemail",
+              "label": "Email (TZO)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Validated if provider=='tzo': sji_checkpswnor(val,0,64); error LANG_INVALID_EMAIL='Invalid email.'",
+              "notes": "Row ['text','B_tzoemail',LANG_EMAIL,'tzoemail']; hidden but submitted. No maxlength attr. No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "tzokey",
+              "label": "Key (TZO)",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "Validated if provider=='tzo': sji_checkpswnor(val,0,32); error LANG_INVALID_KEY='Invalid key.'",
+              "notes": "Row ['password','B_tzokey',LANG_KEY,'tzokey']; hidden but submitted. No maxlength attr. HTML maxlength=null."
+            },
+            {
+              "name": "noipusername",
+              "label": "Username (No-IP)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Validated if provider=='noip': sji_checkpswnor(val,0,35); error LANG_ADD_DDNS_ERR_2",
+              "notes": "Row ['text','B_noipusername',LANG_USERNAME,'noipusername']; hidden but submitted. No maxlength attr. No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "noippassword",
+              "label": "Password (No-IP)",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "Validated if provider=='noip': sji_checkpswnor(val,0,35); error LANG_ADD_DDNS_ERR_3",
+              "notes": "Row ['password','B_noippassword',LANG_PASSWORD,'noippassword']; hidden but submitted. No maxlength attr. HTML maxlength=null."
+            },
+            {
+              "name": "gnudipusername",
+              "label": "Username (gnudip)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Validated in else branch (any other provider incl gnudip): sji_checkpswnor(val,0,32); error LANG_ADD_DDNS_ERR_2",
+              "notes": "Row ['text','B_gnudipusername',LANG_USERNAME,'gnudipusername']; hidden but submitted. No maxlength attr. No maxlength attribute in generated HTML (row array has only 4 entries)."
+            },
+            {
+              "name": "gnudippassword",
+              "label": "Password (gnudip)",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "Validated in else branch: sji_checkpswnor(val,0,32); error LANG_ADD_DDNS_ERR_3",
+              "notes": "Row ['password','B_gnudippassword',LANG_PASSWORD,'gnudippassword']; hidden but submitted. No maxlength attr. HTML maxlength=null."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "ad",
+              "required": true,
+              "notes": "Hardcoded ['hidden','action','ad']."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by #DDNS_Add button (label 'Add') click: flow_table_generate({id:'DDNS_Page_Add', name:L('LANG_ADD_DYNAMIC_DNS')='Add dynamic DNS'}) then Auto_Page_generate(Add_Page) and FMask_init(); defaults ifname='LAN', provider='oray'; synthetic click on #DDNS_Page_Add invokes provider visibility handler. Form DDNS_Add_form action /boaform/getASPdata/formDDNS POST, ajaxForm_set='1', success callback after_Add_success (fail undefined). Submit id Add_submit label 'Add', check check_DDNS_Add (validates hostname and selected provider's pair only; all credential inputs remain enabled and are submitted regardless of provider because hiding uses CSS display:none not disable). Success -> after_Add_success(): re-GETs showDNSTable, closes popup, alert 'Submit Success'. Other -> alert L(data)/console."
+        },
+        {
+          "id": "upnp_save",
+          "title": "Save UPnP Configuration",
+          "action": "boaform/getASPdata/formUpnp",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "daemon",
+              "label": "UPnP",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name daemon (checkbox id B_daemon); 0/1. .container-fluid click handler hides #B_ext_if_Table parent div if daemon=='0', shows otherwise."
+            },
+            {
+              "name": "ext_if",
+              "label": "WAN Interface",
+              "type": "select",
+              "default": "",
+              "options": [],
+              "required": false,
+              "notes": "Options from UPnP_interface_choose_init() (GET get_wan_name_list at script load): each 'name&value' line -> option value=split[1], label=split[0]; empty list if response contains 'nolist'. Row ['menu','B_ext_if','WAN ,LANG_INTERFACE','ext_if',...]."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card UPnP_Page_row ('UPnP Configuration'), form UPnP_form action /boaform/getASPdata/formUpnp POST, ajaxForm_set='1', success callback UPnP_Page_init. Submit id UPnP_submit default 'Submit', check check_upnp_submit: if daemon=='1' and ext_if=='65535' rejects with LANG_UPNP_ERR_1='Error: The WAN interface cannot be empty'. Success data=='success' -> UPnP_Page_init() re-GETs get_UPnP_Page_data and reapplies values, then alert 'Submit Success'; other -> L(data)/console. If get_wan_name_list returned nolist, final ready click handler hides #UPnP_Page_row."
+        },
+        {
+          "id": "ftp_save",
+          "title": "Save FTP Server settings",
+          "action": "boaform/getASPdata/formFtp",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "EnableFtp",
+              "label": "Enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name EnableFtp (checkbox id Ftp_Enable); 0/1. When hidden value is '0', final .container-fluid click handler sets disabled attr on FtpName and FtpPasswd (disabled inputs are not submitted)."
+            },
+            {
+              "name": "FtpName",
+              "label": "Username",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Validated in check_Ftp_Page_row with sji_checkstrnor(val,1,32): 1-32 chars allowed [a-zA-Z0-9%@.,~+=_*&()[]:] (HTML maxlength 16 limits typing); error LANG_ADD_DDNS_ERR_2='Please enter a valid username'",
+              "notes": "Row ['text','Ftp_Name','Username','FtpName','16']; id Ftp_Name; prefilled from get_Ftp_Page_data.FtpName. HTML maxlength=16."
+            },
+            {
+              "name": "FtpPasswd",
+              "label": "Password",
+              "type": "password",
+              "default": "",
+              "required": true,
+              "constraints": "Validated in check_Ftp_Page_row with sji_checkLoginPsk(val,1,32): 1-32 chars from allowed set [A-Za-z0-9 .:-_ /@!~#$%^*()+?=] and at least 2 of 4 categories digit/upper/lower/special (HTML maxlength 16); error LANG_MGM_USER_PASSWORD_RULE3 + '\\n' + LANG_MGM_USER_PASSWORD_RULE4",
+              "notes": "Row ['password','Ftp_Passwd','Password','FtpPasswd','16']; id Ftp_Passwd; prefilled from get_Ftp_Page_data.FtpPasswd. HTML maxlength=16."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card Ftp_Page_row ('FTP'), form Ftp_form action /boaform/getASPdata/formFtp POST, ajaxForm_set='1', success callback Ftp_Page_init. Submit id Ftp_submit default 'Submit', check check_Ftp_Page_row. Row removed by Ftp_Page_init if GET get_Ftp_Page_data lacks any of EnableFtp/FtpName/FtpPasswd. Success -> Ftp_Page_init() re-GETs data, reapplies, FMask_init(), then alert 'Submit Success'; other -> L(data)/console."
+        },
+        {
+          "id": "samba_save",
+          "title": "Save Samba settings",
+          "action": "boaform/getASPdata/formSamba",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "EnableSamba",
+              "label": "Enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name EnableSamba (checkbox id Enable_Samba); 0/1. When hidden value is '0', final .container-fluid click handler sets disabled attr on SambaName and SambaPasswd (not submitted)."
+            },
+            {
+              "name": "SambaName",
+              "label": "Username",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Validated check_Samba_Page_row sji_checkstrnor(val,1,32): 1-32 chars [a-zA-Z0-9%@.,~+=_*&()[]:]; error LANG_ADD_DDNS_ERR_2",
+              "notes": "Row ['text','Samba_Name','Username','SambaName','32']; id Samba_Name; prefilled from get_Samba_Page_data.SambaName. HTML maxlength=32."
+            },
+            {
+              "name": "SambaPasswd",
+              "label": "Password",
+              "type": "password",
+              "default": "",
+              "required": true,
+              "constraints": "Validated check_Samba_Page_row sji_checkLoginPsk(val,1,32): 1-32 chars allowed set and >=2 of 4 categories (digit, upper, lower, special); error LANG_MGM_USER_PASSWORD_RULE3 + '\\n' + LANG_MGM_USER_PASSWORD_RULE4",
+              "notes": "Row ['password','Samba_Passwd','Password','SambaPasswd','32']; id Samba_Passwd; prefilled from get_Samba_Page_data.SambaPasswd. HTML maxlength=32."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card Samba_Page_row ('Samba'), form Samba_form action /boaform/getASPdata/formSamba POST, ajaxForm_set='1', success callback Samba_Page_init. Submit id Samba_submit default 'Submit', check check_Samba_Page_row. Row removed by Samba_Page_init if GET get_Samba_Page_data lacks any of EnableSamba/SambaName/SambaPasswd. Success -> Samba_Page_init() re-GETs, reapplies, FMask_init(), alert 'Submit Success'; other -> L(data)/console."
+        },
+        {
+          "id": "usb_backup_config",
+          "title": "Backup configuration to USB partition",
+          "action": "boaform/getASPdata/formUSBbak",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "usbdev",
+              "label": "USB Partition Selection",
+              "type": "select",
+              "default": "",
+              "options": [],
+              "required": false,
+              "notes": "Menu ['menu','USB_List',LANG_USB_PARTITION_SELECTION,'usbdev',loop_of_list()] where options are [key,key] from GET listUsbDevices response keys (all rendered partitions). .USB_List eq(0) is programmatically clicked after generation to select first entry and sync unmount form usbdev."
+            },
+            {
+              "name": "cfgFastRestoreEnable",
+              "label": "Configure Quick Recovery",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name cfgFastRestoreEnable (checkbox id fast_bk_recover); 0/1. Custom click handler on #fast_bk_recover sets #USB_CONFIG_FORM input[name=action] to 'en' then programmatically clicks #BackUp_Config_submit (sends action=en, then resets action=bk after 100ms timer)."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "bk",
+              "required": true,
+              "notes": "Hardcoded ['hidden','action','bk'] placed after submit rows. backup_config_restore(tar) check function: on BackUp_Config_submit sets action='bk' (if current action=='en' schedules reset to 'bk' after 100ms so en is sent on immediate submit); on usb_backup_config_restore_and_reboot_submit sets action='res'."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Generated only when GET USB_Page_data_init returns USB_PORT non-zero and USB_state=='LANG_CONNECTED'. Form USB_CONFIG_FORM action /boaform/getASPdata/formUSBbak POST, ajaxForm_set='1' with ELIDED success arg and Process_Method at index 5 -> Process_Method is actually the FAIL callback (success method undefined); literal data=='success' triggers only 'Submit Success' alert; non-'success' response is inspected by Process_Method. Submit #BackUp_Config_submit label 'Backup Configuration', check backup_config_restore. Process_Method branches: contains 'LANG_BACKUP_IS_EXIST' opens USB_BK_EXIST_FORM overwrite popup; 'LANG_UNLOAD_SUCCESSFULLY' re-init USB + alert; 'LANG_SAVE_SUCCESSFULLY' close layer + alert + re-init; 'LANG_USB_BACKUP_CONFIG_RESTORE_SUCCESS' start_count_down(80); else MyAlert(arrLang[lang][data]). Then FMask_init()."
+        },
+        {
+          "id": "usb_quick_recovery_backup",
+          "title": "Enable Quick Recovery and backup config to USB (switch triggers formUSBbak with action=en)",
+          "action": "boaform/getASPdata/formUSBbak",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "usbdev",
+              "label": "USB Partition Selection",
+              "type": "select",
+              "default": "",
+              "options": [],
+              "required": false,
+              "notes": "Same dynamic menu as USB_CONFIG_FORM from listUsbDevices keys; first option auto-selected."
+            },
+            {
+              "name": "cfgFastRestoreEnable",
+              "label": "Configure Quick Recovery",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Clicking this switch (#fast_bk_recover) sets hidden cfgFastRestoreEnable to toggled 0/1 via base_control_js_generate, then custom handler sets input[name=action]='en' and clicks #BackUp_Config_submit."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "en",
+              "required": true,
+              "notes": "Set to 'en' by #fast_bk_recover click before clicking BackUp_Config_submit; backup_config_restore sees action=='en' and sets a 100ms setTimeout to restore 'bk' after the form submit has serialized/posted."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Same form/endpoint as usb_backup_config, triggered by clicking the Configure Quick Recovery switch. Response handled by Process_Method fail callback as above (literal 'success' only alerts). Note race: action=en is sent synchronously on click; timer resets hidden action to bk 100ms later."
+        },
+        {
+          "id": "usb_restore_config_and_reboot",
+          "title": "Restore configuration from USB and reboot",
+          "action": "boaform/getASPdata/formUSBbak",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "usbdev",
+              "label": "USB Partition Selection",
+              "type": "select",
+              "default": "",
+              "options": [],
+              "required": false,
+              "notes": "Same dynamic menu as USB_CONFIG_FORM from listUsbDevices keys."
+            },
+            {
+              "name": "cfgFastRestoreEnable",
+              "label": "Configure Quick Recovery",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled (OFF)"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled (ON)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Hidden input name cfgFastRestoreEnable; 0/1 submitted with form."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "res",
+              "required": true,
+              "notes": "Set to 'res' by backup_config_restore(tar) when clicked button id is usb_backup_config_restore_and_reboot_submit."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Submit #usb_backup_config_restore_and_reboot_submit label 'USB Backup Config Restore And Reboot', btn-primary; check backup_config_restore sets action='res'. Restores configuration from USB backup and reboots device. Response: if returned data contains 'LANG_USB_BACKUP_CONFIG_RESTORE_SUCCESS' Process_Method calls start_count_down(80): alerts LANG_DEVICE_RESETTING, counts down 80 seconds, then redirects window.location to 'login.html'. Literal 'success' only alerts Submit Success. DESTRUCTIVE (overwrites config + reboot)."
+        },
+        {
+          "id": "usb_backup_overwrite_confirm",
+          "title": "Delete existing backup and backup again (popup when backup exists)",
+          "action": "boaform/getASPdata/formUSBbak",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "usbdev",
+              "label": "USB Partition Selection",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Copied from $('#USB_CONFIG_FORM').find(\"input[name='usbdev']\").val() when popup generated."
+            },
+            {
+              "name": "forcebackup",
+              "label": "Force overwrite flag",
+              "type": "hidden",
+              "default": "1",
+              "required": true,
+              "notes": "Hardcoded ['hidden','forcebackup','1']."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Popup BackUp_EXIST_page (title LANG_BACKUP_IS_EXIST='Configuration backup file already exists!', height '300px') opened by Process_Method when previous response contains LANG_BACKUP_IS_EXIST. Contains form USB_BK_EXIST_FORM action /boaform/getASPdata/formUSBbak POST, ajaxForm_set='1' with elided success and Process_Method as FAIL callback, submit DEL_BK_And_ReBK label 'Backup after deletion' (no check function), FMask_init() called. No hidden action field is present (only usbdev+forcebackup+csrfMask). Overwrites/deletes existing backup file then backups again -> destructive true. Response interpreted by Process_Method."
+        },
+        {
+          "id": "usb_unmount",
+          "title": "Unmount USB storage device",
+          "action": "boaform/getASPdata/formUSBUmount",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "usbdev",
+              "label": "USB Partition Selection",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Hidden input name usbdev; initially ''; synced from #USB_CONFIG_FORM input[name='usbdev'] on .USB_List click (setTimeout 100ms) and initial programmatic .USB_List eq(0).click()."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Form USB_Unmount_FORM action /boaform/getASPdata/formUSBUmount POST rendered into #unmount_submit_place (separate sibling div appended inside USB_Page card after USB_CONFIG_FORM closed; not nested). ajaxForm_set='1' with elided success and Process_Method FAIL callback. Submit Unmount_submit label 'USB Unload', btn-danger, no check. Success literal alerts Submit Success; response containing LANG_UNLOAD_SUCCESSFULLY triggers Process_Method re-init and alert 'Unload successfully'. Unmounting USB storage is disruptive -> destructive true."
+        },
+        {
+          "id": "usb_storage_download",
+          "title": "Download remote file to USB storage (Home Storage)",
+          "action": "boaform/getASPdata/formStorage",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "saveDir",
+              "label": "USB remote download file storage directory",
+              "type": "select",
+              "default": "",
+              "options": [],
+              "required": false,
+              "notes": "Menu ['menu','USB_List2',LANG_USB_FILE_DIRECTORY,'saveDir',loop_of_list()] options [key,key] from listUsbDevices keys. .USB_List2 eq(0) programmatically clicked to select first directory."
+            },
+            {
+              "name": "user",
+              "label": "Username",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional: if non-empty must pass sji_checkpppacc(val,1,32): length 1-32 allowed chars A-Z a-z 0-9 . : - _ space / @ ! ~ # $ % ^ & * ( ) + = ? > <; error LANG_ADD_DDNS_ERR_2",
+              "notes": "Row ['text','B_user','Username','user','32']; id B_user. HTML maxlength=32."
+            },
+            {
+              "name": "passwd",
+              "label": "Password",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "Optional: if non-empty must pass sji_checkpswnor(val,1,32): 1-32 chars [a-zA-Z0-9%@.,~+=_*& whitespace ()[]:]; error LANG_ADD_DDNS_ERR_3",
+              "notes": "Row ['password','B_passwd','Password','passwd','32']; id B_passwd. HTML maxlength=32."
+            },
+            {
+              "name": "port",
+              "label": "Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "Optional: if non-empty must be integer 1-65535 (sji_checkdigitrange); error LANG_APP_STORAGE_ERR_3='Please enter a valid port number!'",
+              "notes": "Row ['text','B_port',LANG_PORT,'port','6']; id B_port. HTML maxlength=6."
+            },
+            {
+              "name": "rmtURL",
+              "label": "Remote URL",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "Required; sji_checkurl regex /^((http|https|ftp):\\/\\/)?((((\\d+.){3}\\d+)|([a-zA-Z]\\w*(.\\w+){2,}))(\\/\\S*)*)$/ (optional http/https/ftp scheme; note unescaped dots in JS regex); error LANG_APP_STORAGE_ERR_4='Please enter a valid remote FTP URL!'",
+              "notes": "Row ['text','B_rmtURL',LANG_REMOTE_URL,'rmtURL','128']; id B_rmtURL. Tips row LANG_STORAGE_NOTE_1: 'Note: URL format:(Protocol)://(Host)/(File path)/(File name), Protocol support http and ftp'. HTML maxlength=128."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card USB_Store_page_row ('Home Storage' LANG_STORAGE), generated only in connected branch. Form USB_Store_FORM action /boaform/getASPdata/formStorage POST, ajaxForm_set='1' with elided success and Process_Method FAIL callback. Submit USB_Store_submit label 'Download', check Store_Page_check (runs against page map Store_PM fields user/passwd/port/rmtURL). Writes downloaded remote URL content to selected USB directory. Response via Process_Method: contains LANG_SAVE_SUCCESSFULLY -> closes layer, alerts 'Saved successfully', re-inits USB UI; else arrLang lookup alert. destructive false (writes file to USB storage, not device config)."
+        },
+        {
+          "id": "usb_printer_save",
+          "title": "Save USB Printer device name/maker",
+          "action": "boaform/getASPdata/formUsbPrinterSetup",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "usbPrinterNm",
+              "label": "Device Name",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation / no check function",
+              "notes": "Row ['text','B_usbPrinterNm',LANG_DEVICE_NAME,'usbPrinterNm','32']; id B_usbPrinterNm; prefilled from USB_state_data.usbPrinterNm. HTML maxlength=32."
+            },
+            {
+              "name": "usbPrinterMk",
+              "label": "Device Maker",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; no client-side validation",
+              "notes": "Row ['text','B_usbPrinterMk',LANG_USBP_DEVICE_MAKE,'usbPrinterMk','32']; id B_usbPrinterMk; prefilled from USB_state_data.usbPrinterMk. HTML maxlength=32."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed before/after ajaxForm submits."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card USB_Printer_page_row ('USB Printer' LANG_USBP_MGM) generated only if USB_state_data.usbPrinterNm != undefined AND usbPrinterMk != undefined (and USB_PORT non-zero, since early return otherwise); also target of language_support no_usb (page_attr bit 2) which removes #USB_Printer_page_row. Form USB_Printer_FORM action /boaform/getASPdata/formUsbPrinterSetup POST, ajaxForm_set='1', NO success/fail callbacks, no hidden action. Submit USB_Printer_submit default 'Submit'; no check. Response literal 'success' -> alert Submit Success; else L(data)/console."
+        }
+      ],
+      "notes": "Sidebar id app_other appears in both Admin_Sidebar and User_Sidebar using Application_Others_control.js (title literal 'Others'); Admin_Sidebar also used for subadmin with CF_WEB_SIDEBAR_BLACKLIST_SUBADMIN. Page assembles cards dynamically in this order: Other_Page (DDNS form+table), UPnP_Page (GET get_wan_name_list evaluated at script load), Ftp_Page, Samba_Page (both rendered before init GETs may remove them), then ready runs DDNS_window_init (also calls DDNS_interface_choose_init -> second GET get_wan_name_list), DDNS_Table_List_init (GET showDNSTable), UPnP_Page_init (GET get_UPnP_Page_data), USB_function_page_init (GET USB_Page_data_init; conditional GET listUsbDevices), Ftp_Page_init (GET get_Ftp_Page_data), Samba_Page_init (GET get_Samba_Page_data), then .container-fluid click handler (disables Samba/FTP name/pass when corresponding enable switch is 0; hides UPnP_Page_row if get_wan_name_list_data contains nolist) invoked immediately. Also earlier .container-fluid click handler inside DDNS_window_init hides/shows #B_ext_if_Table parent based on UPnP input daemon=='0'. USB section: if USB_PORT undefined/'0' no USB UI generated; if USB_state!='LANG_CONNECTED' connected forms not generated, only status + #USB_STATE_REFRESH button (label Refresh, btn-info, click calls USB_function_page_init) and USB Printer card if printer fields present; if USB_state=='LANG_CONNECTED' generates USB_CONFIG_FORM, USB_Unmount_FORM, USB_Store_FORM, USB Printer card. All ajaxForm POSTs get hidden csrfMask injected by FMask_init; popup forms call FMask_init after generation. Auto_Page_generate renders submit buttons outside </form> (form closes before submit) but JS binds click to $(form).submit()."
+    }
+  ]
+}

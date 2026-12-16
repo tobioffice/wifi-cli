@@ -1,0 +1,1635 @@
+{
+  "group": "management_device",
+  "pages": [
+    {
+      "id": "mgmt_device",
+      "access": [
+        "admin",
+        "subadmin"
+      ],
+      "control_file": "Management_Device_control.js",
+      "title": "Device Manage (LANG_DEVICE_MANAGEMENT)",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Global CSRF token fetch (OneForAll synchronous GET in FMask_init). Injects hidden input csrfMask into every form on the page (login form excluded); called at page load, by a 1s setTimeout timer, and after every ajaxForm callback. All POST actions below need this csrfMask. No sample captured in capture-files/live or status-samples."
+        },
+        {
+          "path": "boaform/getASPdata/initPageSysSchedule",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously at start of Device_Manage_Page_init via OneForAll('getASPdata/initPageSysSchedule',5,0,0,0). Populates Timing_Reboot_Page_data: time_tips (current time display), datestatus (lang key LANG_SYNCHRONIZED or LANG_UNSYNCHRONIZED per backend strings), day (weekday bitmask: Mon=2, Tue=4, Wed=8, Thu=16, Fri=32, Sat=64, Sun=128), hour, minute. Values are pushed into hidden day and the hour/minute dropdowns by set_obj_data_to_html; Timing_Reboot_Page_init applies .td_select to day divs. Backend strings show day=%d, hour=%d, minute=%d, datestatus=LANG_SYNCHRONIZED/LANG_UNSYNCHRONIZED."
+        }
+      ],
+      "actions": [
+        {
+          "id": "commit_reboot",
+          "title": "Commit and Reboot",
+          "action": "boaform/getASPdata/formNewReboot",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Card 'Commit/Reboot' (LANG_COMMIT_REBOOT), form upload_and_reboot_form, submit button upload_and_reboot_submit labeled 'Commit and Reboot'. Only field is injected csrfMask (no reset field sent). Click check callback reboot_count_down() calls start_count_down(80) which shows alert LANG_DEVICE_RESETTING and an 80-second countdown, then redirects to login.html. ajaxForm is set='1' with success callback undefined and fail callback empty_action; countdown starts immediately on click. Destructive: reboots the device."
+        },
+        {
+          "id": "scheduled_reboot",
+          "title": "Timely Reboot (scheduled auto reboot)",
+          "action": "boaform/getASPdata/formSysSchedule",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "day",
+              "label": "Week Day bitmask",
+              "type": "hidden",
+              "default": "0",
+              "required": false,
+              "constraints": "bitmask 0-254 using bits 1-7 (Mon=2,Tue=4,Wed=8,Thu=16,Fri=32,Sat=64,Sun=128); bit0 unused",
+              "notes": "Initial hidden value '0', overwritten by initPageSysSchedule day via set_obj_data_to_html. Clicking the div.justhover weekday cells toggles bit (1<<(index+1)) in this hidden input (Global_Click_Monitoring)."
+            },
+            {
+              "name": "hour",
+              "label": "Hour",
+              "type": "select",
+              "default": "from initPageSysSchedule hour",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "0"
+                },
+                {
+                  "value": "1",
+                  "label": "1"
+                },
+                {
+                  "value": "2",
+                  "label": "2"
+                },
+                {
+                  "value": "3",
+                  "label": "3"
+                },
+                {
+                  "value": "4",
+                  "label": "4"
+                },
+                {
+                  "value": "5",
+                  "label": "5"
+                },
+                {
+                  "value": "6",
+                  "label": "6"
+                },
+                {
+                  "value": "7",
+                  "label": "7"
+                },
+                {
+                  "value": "8",
+                  "label": "8"
+                },
+                {
+                  "value": "9",
+                  "label": "9"
+                },
+                {
+                  "value": "10",
+                  "label": "10"
+                },
+                {
+                  "value": "11",
+                  "label": "11"
+                },
+                {
+                  "value": "12",
+                  "label": "12"
+                },
+                {
+                  "value": "13",
+                  "label": "13"
+                },
+                {
+                  "value": "14",
+                  "label": "14"
+                },
+                {
+                  "value": "15",
+                  "label": "15"
+                },
+                {
+                  "value": "16",
+                  "label": "16"
+                },
+                {
+                  "value": "17",
+                  "label": "17"
+                },
+                {
+                  "value": "18",
+                  "label": "18"
+                },
+                {
+                  "value": "19",
+                  "label": "19"
+                },
+                {
+                  "value": "20",
+                  "label": "20"
+                },
+                {
+                  "value": "21",
+                  "label": "21"
+                },
+                {
+                  "value": "22",
+                  "label": "22"
+                },
+                {
+                  "value": "23",
+                  "label": "23"
+                }
+              ],
+              "required": false,
+              "constraints": "integer 0-23",
+              "notes": "Rendered as menu row B_hour: dropdown anchor id B_hour_Link + hidden input name=hour; 24 options 0-23."
+            },
+            {
+              "name": "minute",
+              "label": "Min",
+              "type": "select",
+              "default": "from initPageSysSchedule minute",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "0"
+                },
+                {
+                  "value": "1",
+                  "label": "1"
+                },
+                {
+                  "value": "2",
+                  "label": "2"
+                },
+                {
+                  "value": "3",
+                  "label": "3"
+                },
+                {
+                  "value": "4",
+                  "label": "4"
+                },
+                {
+                  "value": "5",
+                  "label": "5"
+                },
+                {
+                  "value": "6",
+                  "label": "6"
+                },
+                {
+                  "value": "7",
+                  "label": "7"
+                },
+                {
+                  "value": "8",
+                  "label": "8"
+                },
+                {
+                  "value": "9",
+                  "label": "9"
+                },
+                {
+                  "value": "10",
+                  "label": "10"
+                },
+                {
+                  "value": "11",
+                  "label": "11"
+                },
+                {
+                  "value": "12",
+                  "label": "12"
+                },
+                {
+                  "value": "13",
+                  "label": "13"
+                },
+                {
+                  "value": "14",
+                  "label": "14"
+                },
+                {
+                  "value": "15",
+                  "label": "15"
+                },
+                {
+                  "value": "16",
+                  "label": "16"
+                },
+                {
+                  "value": "17",
+                  "label": "17"
+                },
+                {
+                  "value": "18",
+                  "label": "18"
+                },
+                {
+                  "value": "19",
+                  "label": "19"
+                },
+                {
+                  "value": "20",
+                  "label": "20"
+                },
+                {
+                  "value": "21",
+                  "label": "21"
+                },
+                {
+                  "value": "22",
+                  "label": "22"
+                },
+                {
+                  "value": "23",
+                  "label": "23"
+                },
+                {
+                  "value": "24",
+                  "label": "24"
+                },
+                {
+                  "value": "25",
+                  "label": "25"
+                },
+                {
+                  "value": "26",
+                  "label": "26"
+                },
+                {
+                  "value": "27",
+                  "label": "27"
+                },
+                {
+                  "value": "28",
+                  "label": "28"
+                },
+                {
+                  "value": "29",
+                  "label": "29"
+                },
+                {
+                  "value": "30",
+                  "label": "30"
+                },
+                {
+                  "value": "31",
+                  "label": "31"
+                },
+                {
+                  "value": "32",
+                  "label": "32"
+                },
+                {
+                  "value": "33",
+                  "label": "33"
+                },
+                {
+                  "value": "34",
+                  "label": "34"
+                },
+                {
+                  "value": "35",
+                  "label": "35"
+                },
+                {
+                  "value": "36",
+                  "label": "36"
+                },
+                {
+                  "value": "37",
+                  "label": "37"
+                },
+                {
+                  "value": "38",
+                  "label": "38"
+                },
+                {
+                  "value": "39",
+                  "label": "39"
+                },
+                {
+                  "value": "40",
+                  "label": "40"
+                },
+                {
+                  "value": "41",
+                  "label": "41"
+                },
+                {
+                  "value": "42",
+                  "label": "42"
+                },
+                {
+                  "value": "43",
+                  "label": "43"
+                },
+                {
+                  "value": "44",
+                  "label": "44"
+                },
+                {
+                  "value": "45",
+                  "label": "45"
+                },
+                {
+                  "value": "46",
+                  "label": "46"
+                },
+                {
+                  "value": "47",
+                  "label": "47"
+                },
+                {
+                  "value": "48",
+                  "label": "48"
+                },
+                {
+                  "value": "49",
+                  "label": "49"
+                },
+                {
+                  "value": "50",
+                  "label": "50"
+                },
+                {
+                  "value": "51",
+                  "label": "51"
+                },
+                {
+                  "value": "52",
+                  "label": "52"
+                },
+                {
+                  "value": "53",
+                  "label": "53"
+                },
+                {
+                  "value": "54",
+                  "label": "54"
+                },
+                {
+                  "value": "55",
+                  "label": "55"
+                },
+                {
+                  "value": "56",
+                  "label": "56"
+                },
+                {
+                  "value": "57",
+                  "label": "57"
+                },
+                {
+                  "value": "58",
+                  "label": "58"
+                },
+                {
+                  "value": "59",
+                  "label": "59"
+                }
+              ],
+              "required": false,
+              "constraints": "integer 0-59",
+              "notes": "Rendered as menu row B_minute: dropdown id B_minute_Link + hidden input name=minute; 60 options 0-59."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Card 'Timely Reboot' (LANG_AUTO_REBOOT) with tips Current Time: <time_tips> | <datestatus label>, Week Day toggles, Time hour/minute menus. Form Timing_Reboot_form; submit Timing_Reboot_Submit default label 'Submit' (arrLang wan_submit). Standard ajaxForm set='1' (no custom callbacks): response 'success' -> hide waiting + alert LANG_SUBMIT_SUCCESS; anything else -> alert L(data). Backend writes /var/sys_schedule.conf and launches timely_function. Destructive: schedules recurring device reboot at chosen weekday bitmask/time."
+        },
+        {
+          "id": "restore_default_config",
+          "title": "Restore Default",
+          "action": "boaform/getASPdata/formNewReboot",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "reset",
+              "label": "Reset mode",
+              "type": "hidden",
+              "default": "0",
+              "required": false,
+              "constraints": "set to '4' by JS for this button; '8' for factory configuration button",
+              "notes": "Hidden input in restore_factory_setting_form. restore_default_factory(tar) sets input[name='reset']='4' when clicked button id is restore_default_submit."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Card 'Load Default' (LANG_RESET_SETTINGS_TO_DEFAULT). Form restore_factory_setting_form; submit restore_default_submit labeled 'Restore Default' (LANG_RESTORE_DEFAULT -> lang text 'Restore Default'). Check callback restore_default_factory sets reset=4 then calls start_count_down(80,'192.168.1.1') which shows LANG_DEVICE_RESETTING countdown and redirects to http://192.168.1.1 after 80s. ajaxForm set='1' with success undefined and fail empty_action. Destructive: restores default settings and reboots."
+        },
+        {
+          "id": "restore_factory_configuration",
+          "title": "Restore factory configuration",
+          "action": "boaform/getASPdata/formNewReboot",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "reset",
+              "label": "Reset mode",
+              "type": "hidden",
+              "default": "0",
+              "required": false,
+              "constraints": "JS sets '8' for this button",
+              "notes": "restore_default_factory(tar) sets input[name='reset']='8' when clicked button id is restore_factory_submit."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Same card/form as Restore Default. Submit restore_factory_submit labeled 'Restore factory configuration' (LANG_RESTORE_FACTORY_CONFIGURATION). Sets reset=8 then start_count_down(80,'192.168.1.1') -> alert LANG_DEVICE_RESETTING + 80s countdown -> redirect http://192.168.1.1. Destructive: factory reset + reboot."
+        },
+        {
+          "id": "download_config",
+          "title": "Download configuration (formMgmConfig -> lastgood.xml)",
+          "action": "boaform/getASPdata/formMgmConfig",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Row 'Current Configuration Management' -> form download_config_file_form (method=\"post\", no explicit enctype => application/x-www-form-urlencoded), submit download_config_file_submit labeled 'Download'. POST body has no declared fields; it is only csrfMask=<token> (captured curl_verbose.txt shows Content-Length: 41 for 9-char 'csrfMask=' + 32-char token). Server returns a RAW headerless HTTP/0.9-style body beginning '<Config_Information_File_8671>' (no HTTP status line or headers; curl reports 'Received HTTP/0.9 when not allowed' unless --http0.9; see portal-capture/curl_verbose.txt; libmib strings contain <Config_Information_File_8671> and <Config_Information_File_HS>). JS issues POST only (no GET in UI). Because response is not literal 'success', jquery.form ajaxForm (configured with success_method undefined, fail_method download_config_file_action) runs the fail callback with the raw body: XMLDownload(data) -> _file_download(data,'lastgood','xml') downloads file 'lastgood.xml' from a Blob containing the raw text, then alerts LANG_DOWNLOAD_SUCCESS 'Download success!'. Read-only config export."
+        },
+        {
+          "id": "save_current_as_default",
+          "title": "Save current as default",
+          "action": "boaform/getASPdata/formMgmCurrToDfConfig",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Container row set_current_config_to_default_row; form set_current_config_to_default_form; submit set_current_config_to_default_submit labeled 'Save current as default' (LANG_CONFIG_CURRENT_AS_DEFAULT). Check callback check_current_to_default opens SweetAlert confirm('Save current as default ?'); on confirm shows #waiting_animation and submits form. Later in JS the form's ajaxForm callback is overridden: data == 'success' -> hide #waiting_animation and call reboot_count_down() (80s countdown -> login.html); data contains 'SAVE_FAILED' -> swal ERROR / LANG_SAVE_FAILED ('Save failed.'); data contains 'UPLOAD_FAILED' -> swal ERROR / LANG_UPLOAD_FAILED ('Upload failed'). Backend strings show tokens wrapped like <!-SAVE_FAILED-> and <!-UPLOAD_FAILED-> (JS uses substring indexOf). Destructive: copies current config to customer default config file and reboots."
+        },
+        {
+          "id": "cancel_custom_default",
+          "title": "Cancel self custom default",
+          "action": "boaform/getASPdata/formMgmCancleDfConfig",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Container row cancel_current_config_to_default_row; form cancel_current_config_to_default_form; submit cancel_current_config_to_default_submit labeled 'Cancel self custom default' (LANG_CANCLE_SETTING_DEFAULT). Standard ajaxForm set='1' (no custom callbacks): 'success' -> Submit Success alert, else alert L(data). Backend string 'Now. will cancle the customer default config file!'. Mutating: removes custom default configuration file (default-config destructive category; no immediate reboot)."
+        },
+        {
+          "id": "upload_config",
+          "title": "Upload Configuration (.xml)",
+          "action": "boaform/getASPdata/formMgmConfigUpload",
+          "method": "POST",
+          "enctype": "multipart",
+          "fields": [
+            {
+              "name": "binary",
+              "label": "Configuration file",
+              "type": "file",
+              "required": true,
+              "constraints": "filename non-empty and extension exactly 'xml' (last dot segment, case-sensitive) validated client-side",
+              "notes": "Raw appended HTML inside form Upload_Config_file_form (name='ConfigF'): <input type=\"file\" id=\"upgrade_file\" name=\"binary\">. JS reads document.ConfigF.binary.value for filename/extension. Multipart POST includes binary file + injected csrfMask hidden input."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Card 'Upload Configuration Management' (LANG_DEVICE_UPLOAD_CONFIG_MANAGEMENT). Form Upload_Config_file_form initially action=/boaform/getASPdata/formMgmConfigUpload method=post enctype=multipart/form-data. Submit Upload_Config_file_submit labeled 'Upload'; check callback Upload_Config_file_check explicitly sets form action to /boaform/getASPdata/formMgmConfigUpload, validates non-empty .xml file, returns true. ajaxForm set='1' success callback Upload_Config_file_success: focuses #upload_and_reboot_submit and after 50ms alerts LANG_CONFIG_FILE_FINISHED 'The configuration file is imported,please restart the device to take effect!'; default ajaxForm_init also alerts LANG_SUBMIT_SUCCESS on response == 'success'. Non-'success' response alerts L(data); backend has failure strings like 'Restore settings from config file failed!'. Destructive: overwrites configuration; user must reboot/Commit and Reboot afterwards."
+        },
+        {
+          "id": "upload_config_as_default",
+          "title": "Upload As Default",
+          "action": "boaform/getASPdata/formMgmDfConfigUpload",
+          "method": "POST",
+          "enctype": "multipart",
+          "fields": [
+            {
+              "name": "binary",
+              "label": "Configuration file",
+              "type": "file",
+              "required": true,
+              "constraints": "filename non-empty and extension exactly 'xml' (case-sensitive)",
+              "notes": "Same file input <input type=\"file\" id=\"upgrade_file\" name=\"binary\"> inside Upload_Config_file_form; multipart body includes binary + csrfMask."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Second submit button Upload_Config_file_toDefault_submit labeled 'Upload As Default' (LANG_CONFIG_UPLOAD_AS_DEFAULT). Its check callback Upload_Config_file_check switches #Upload_Config_file_form action to /boaform/getASPdata/formMgmDfConfigUpload then performs same non-empty/.xml validation. ajaxForm set='1' success callback Upload_Config_file_success (focus Commit/Reboot + 50ms alert LANG_CONFIG_FILE_FINISHED). Backend string 'user formMgmDfConfigUpload' sits next to customer default config upload logic. Destructive: replaces customer default configuration with uploaded file."
+        },
+        {
+          "id": "maintain_finish",
+          "title": "End Maintain (notify TR069/ITMS)",
+          "action": "boaform/getASPdata/formFinishMaintenance",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "fn",
+              "required": false,
+              "notes": "Declared via hidden row in maintain_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card 'Upload when End Maintain' (LANG_UPLOAD_WHEN_END_MAINTAIN) with tips LANG_MAINTAIN_PAGE 'Click \\'End MainTain\\', system will automatically upload new data to server.'. Form maintain_form; submit maintain_submit labeled 'End Maintain' (LANG_END_MAINTAIN). ajaxForm set='1' success callback after_maintain_finish_success: setTimeout 50ms MyAlert(LANG_MAINTAIN_ERR_1 'Ok: notify ITMS that maintenance is over!') (default ajaxForm_init also shows Submit Success first); fail callback after_maintain_finish_fail: MyAlert(LANG_MAINTAIN_ERR_2 'Error: unable to find TR069 program!'). Backend string 'Inform to TR069 manually'. Not destructive to device config; sends TR069 end-of-maintenance notification."
+        },
+        {
+          "id": "firmware_upload",
+          "title": "Upgrade Image (firmware .tar upload)",
+          "action": "boaform/getASPdata/formUpload",
+          "method": "POST",
+          "enctype": "multipart",
+          "fields": [
+            {
+              "name": "binary",
+              "label": "Firmware image",
+              "type": "file",
+              "required": true,
+              "constraints": "filename non-empty and extension exactly 'tar' (last dot segment, case-sensitive) validated client-side",
+              "notes": "Row ['file','upgrade_file','binary'] renders <input type=\"file\" id=\"upgrade_file\" name=\"binary\"> inside form Upload_File_form (name='password', accessed via document.password.binary). Multipart body includes binary + injected csrfMask."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Card 'Upgrade Image' (LANG_FIRMWARE_UPGRADE) with tips LANG_PAGE_DESC_UPGRADE_FIRMWARE. Rendered BEFORE Device_Manage_Page because Device_Manage_Page_Firmware_upgrade_init() is called before Auto_Page_generate. Shown only when !g_page_cstmfun.CF_WEB_UPGRADE || CF_WEB_UPGRADE == '1' || '3' (live custom_page CF_WEB_UPGRADE=1 -> shown). Form Upload_File_form; raw HTML buttons #File_Upload_Submit ('Upgrade') and #File_Reset_Submit ('Reset' -> form.reset()). Upgrade click validates file presence (.tar else LANG_UPGRADE_FAIL_REASON_2), SweetAlert confirm LANG_PAGE_DESC_UPGRADE_CONFIRM, shows progress bar, starts progress_bar_load and submits form. Custom ajaxForm callback (overrides earlier binding) calls FMask_init() then checks response substrings (backend wraps tokens in HTML comments): INVALID_FILE -> LANG_UPGRADE_FAIL_REASON_3; FILE_TOO_LARGE -> LANG_UPGRADE_FAIL_REASON_1; INCORRECT_FORMAT -> LANG_UPGRADE_FAIL_REASON_2; MODEL_IMAGE_FILE_ERROR -> UPLOAD_MODEL_IMAGE_FILE_ERROR; VENDOR_IMAGE_FILE_ERROR -> UPLOAD_VENDOR_IMAGE_FILE_ERROR; PONLOCK_IMAGE_FILE_ERROR -> UPLOAD_PONLOCK_IMAGE_FILE_ERROR; DEFAULT_IMAGE_FILE_ERROR -> UPLOAD_DEFAULT_IMAGE_FILE_ERROR; each swal error then on dismiss swal LANG_DEVICE_RESETTING. Success token 'UPGRADE_FLASH_START <n>' (backend '<!--UPGRADE_FLASH_START--> %u') sets upgrade_state=1, rate=30, flash_time_avg_need=max(1600, (parseInt(n)+80)*1000/70) and starts check_device_is_up() polling window.location via XHR (timeout 1s, 2s interval) until 10 consecutive errors then up_again flag. Progress bar increments 0.5% every 500ms to 30%, holds until device comes back then rate=98 and increments to 100; swal Upgrade_Success -> redirect login.html. If no UPGRADE_FLASH_START within 60s at 30% (upgrade_state==0) shows LANG_UPLOAD_FAILED -> login.html. Destructive: flashes firmware and reboots device."
+        }
+      ],
+      "notes": "Access: Admin_Sidebar entry ['Management_Device_control.js','LANG_DEVICE_MANAGEMENT','mgmt_device'] used for page_priv 1 (admin, index.html) and 2 (subadmin, index_s.html); User_Sidebar uses Management_Device_u_control.js instead. Sidebar blacklist CF_WEB_SIDEBAR_BLACKLIST_ADMIN/SUBMIN empty on live. Global CSRF: FMask_init GET /boaform/getASPdata/FMask injects hidden csrfMask into every form (all POST actions). Auto_Page_generate submit buttons invoke check callback if present, show #waiting_animation, set async, then form.submit(); ajaxForm (jquery.form) intercepts flagged forms ('1'): default handler treats response == 'success' as success (alert LANG_SUBMIT_SUCCESS + optional callback) and anything else as fail (alert L(data) if it is a lang key). Custom download/firmware callbacks exploit the fail branch to receive raw response body. Page card order: Upgrade Image (conditional) then Commit/Reboot, Timely Reboot, Load Default, Current Configuration Management (Download, Save current as default, Cancel self custom default), Upload Configuration Management, Upload when End Maintain. On live, page_attr=56627201 (live/custom_page.txt) and CF_WEB_UPGRADE=1 etc. No captured sample responses for these endpoints in capture-files/live or capture-files/status-samples; formMgmConfig capture is portal-capture/curl_verbose.txt."
+    },
+    {
+      "id": "mgmt_device",
+      "access": [
+        "user"
+      ],
+      "control_file": "Management_Device_u_control.js",
+      "title": "Device Manage (user view; LANG_DEVICE_MANAGEMENT)",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Global CSRF token fetch via FMask_init (periodic timer 1s and after ajaxForm callbacks); injects hidden csrfMask into every form. All POST actions need it."
+        },
+        {
+          "path": "boaform/getASPdata/initPageSysSchedule",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Same as admin page: synchronous OneForAll GET populating Timing_Reboot_Page_data (time_tips, datestatus, day, hour, minute) for Timely Reboot card."
+        }
+      ],
+      "actions": [
+        {
+          "id": "commit_reboot",
+          "title": "Commit and Reboot",
+          "action": "boaform/getASPdata/formNewReboot",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Identical to admin page: form upload_and_reboot_form, submit upload_and_reboot_submit 'Commit and Reboot', reboot_count_down() -> start_count_down(80) 80s countdown -> login.html; ajaxForm set='1', fail callback empty_action; POST body only csrfMask. Destructive reboot."
+        },
+        {
+          "id": "scheduled_reboot",
+          "title": "Timely Reboot (scheduled auto reboot)",
+          "action": "boaform/getASPdata/formSysSchedule",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "day",
+              "label": "Week Day bitmask",
+              "type": "hidden",
+              "default": "0",
+              "required": false,
+              "constraints": "bitmask bits 1-7 (Mon=2..Sun=128)",
+              "notes": "Hidden day toggled by div.justhover weekday cells; initial value from initPageSysSchedule day."
+            },
+            {
+              "name": "hour",
+              "label": "Hour",
+              "type": "select",
+              "default": "from initPageSysSchedule hour",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "0"
+                },
+                {
+                  "value": "1",
+                  "label": "1"
+                },
+                {
+                  "value": "2",
+                  "label": "2"
+                },
+                {
+                  "value": "3",
+                  "label": "3"
+                },
+                {
+                  "value": "4",
+                  "label": "4"
+                },
+                {
+                  "value": "5",
+                  "label": "5"
+                },
+                {
+                  "value": "6",
+                  "label": "6"
+                },
+                {
+                  "value": "7",
+                  "label": "7"
+                },
+                {
+                  "value": "8",
+                  "label": "8"
+                },
+                {
+                  "value": "9",
+                  "label": "9"
+                },
+                {
+                  "value": "10",
+                  "label": "10"
+                },
+                {
+                  "value": "11",
+                  "label": "11"
+                },
+                {
+                  "value": "12",
+                  "label": "12"
+                },
+                {
+                  "value": "13",
+                  "label": "13"
+                },
+                {
+                  "value": "14",
+                  "label": "14"
+                },
+                {
+                  "value": "15",
+                  "label": "15"
+                },
+                {
+                  "value": "16",
+                  "label": "16"
+                },
+                {
+                  "value": "17",
+                  "label": "17"
+                },
+                {
+                  "value": "18",
+                  "label": "18"
+                },
+                {
+                  "value": "19",
+                  "label": "19"
+                },
+                {
+                  "value": "20",
+                  "label": "20"
+                },
+                {
+                  "value": "21",
+                  "label": "21"
+                },
+                {
+                  "value": "22",
+                  "label": "22"
+                },
+                {
+                  "value": "23",
+                  "label": "23"
+                }
+              ],
+              "required": false,
+              "constraints": "integer 0-23",
+              "notes": "menu B_hour + hidden input hour."
+            },
+            {
+              "name": "minute",
+              "label": "Min",
+              "type": "select",
+              "default": "from initPageSysSchedule minute",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "0"
+                },
+                {
+                  "value": "1",
+                  "label": "1"
+                },
+                {
+                  "value": "2",
+                  "label": "2"
+                },
+                {
+                  "value": "3",
+                  "label": "3"
+                },
+                {
+                  "value": "4",
+                  "label": "4"
+                },
+                {
+                  "value": "5",
+                  "label": "5"
+                },
+                {
+                  "value": "6",
+                  "label": "6"
+                },
+                {
+                  "value": "7",
+                  "label": "7"
+                },
+                {
+                  "value": "8",
+                  "label": "8"
+                },
+                {
+                  "value": "9",
+                  "label": "9"
+                },
+                {
+                  "value": "10",
+                  "label": "10"
+                },
+                {
+                  "value": "11",
+                  "label": "11"
+                },
+                {
+                  "value": "12",
+                  "label": "12"
+                },
+                {
+                  "value": "13",
+                  "label": "13"
+                },
+                {
+                  "value": "14",
+                  "label": "14"
+                },
+                {
+                  "value": "15",
+                  "label": "15"
+                },
+                {
+                  "value": "16",
+                  "label": "16"
+                },
+                {
+                  "value": "17",
+                  "label": "17"
+                },
+                {
+                  "value": "18",
+                  "label": "18"
+                },
+                {
+                  "value": "19",
+                  "label": "19"
+                },
+                {
+                  "value": "20",
+                  "label": "20"
+                },
+                {
+                  "value": "21",
+                  "label": "21"
+                },
+                {
+                  "value": "22",
+                  "label": "22"
+                },
+                {
+                  "value": "23",
+                  "label": "23"
+                },
+                {
+                  "value": "24",
+                  "label": "24"
+                },
+                {
+                  "value": "25",
+                  "label": "25"
+                },
+                {
+                  "value": "26",
+                  "label": "26"
+                },
+                {
+                  "value": "27",
+                  "label": "27"
+                },
+                {
+                  "value": "28",
+                  "label": "28"
+                },
+                {
+                  "value": "29",
+                  "label": "29"
+                },
+                {
+                  "value": "30",
+                  "label": "30"
+                },
+                {
+                  "value": "31",
+                  "label": "31"
+                },
+                {
+                  "value": "32",
+                  "label": "32"
+                },
+                {
+                  "value": "33",
+                  "label": "33"
+                },
+                {
+                  "value": "34",
+                  "label": "34"
+                },
+                {
+                  "value": "35",
+                  "label": "35"
+                },
+                {
+                  "value": "36",
+                  "label": "36"
+                },
+                {
+                  "value": "37",
+                  "label": "37"
+                },
+                {
+                  "value": "38",
+                  "label": "38"
+                },
+                {
+                  "value": "39",
+                  "label": "39"
+                },
+                {
+                  "value": "40",
+                  "label": "40"
+                },
+                {
+                  "value": "41",
+                  "label": "41"
+                },
+                {
+                  "value": "42",
+                  "label": "42"
+                },
+                {
+                  "value": "43",
+                  "label": "43"
+                },
+                {
+                  "value": "44",
+                  "label": "44"
+                },
+                {
+                  "value": "45",
+                  "label": "45"
+                },
+                {
+                  "value": "46",
+                  "label": "46"
+                },
+                {
+                  "value": "47",
+                  "label": "47"
+                },
+                {
+                  "value": "48",
+                  "label": "48"
+                },
+                {
+                  "value": "49",
+                  "label": "49"
+                },
+                {
+                  "value": "50",
+                  "label": "50"
+                },
+                {
+                  "value": "51",
+                  "label": "51"
+                },
+                {
+                  "value": "52",
+                  "label": "52"
+                },
+                {
+                  "value": "53",
+                  "label": "53"
+                },
+                {
+                  "value": "54",
+                  "label": "54"
+                },
+                {
+                  "value": "55",
+                  "label": "55"
+                },
+                {
+                  "value": "56",
+                  "label": "56"
+                },
+                {
+                  "value": "57",
+                  "label": "57"
+                },
+                {
+                  "value": "58",
+                  "label": "58"
+                },
+                {
+                  "value": "59",
+                  "label": "59"
+                }
+              ],
+              "required": false,
+              "constraints": "integer 0-59",
+              "notes": "menu B_minute + hidden input minute."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Identical to admin page: form Timing_Reboot_form, submit Timing_Reboot_Submit default 'Submit', standard ajaxForm set='1'. Destructive scheduled reboot."
+        },
+        {
+          "id": "firmware_upload",
+          "title": "Upgrade Image (firmware .tar upload; user view, hidden on live)",
+          "action": "boaform/getASPdata/formUpload",
+          "method": "POST",
+          "enctype": "multipart",
+          "fields": [
+            {
+              "name": "binary",
+              "label": "Firmware image",
+              "type": "file",
+              "required": true,
+              "constraints": "non-empty, extension exactly 'tar' (case-sensitive)",
+              "notes": "file input id upgrade_file name binary inside form Upload_File_form name='password'; multipart with file + csrfMask."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "SAME endpoint/token semantics/progress flow as admin firmware_upload (formUpload, tokens INVALID_FILE/FILE_TOO_LARGE/INCORRECT_FORMAT/MODEL_IMAGE_FILE_ERROR/VENDOR_IMAGE_FILE_ERROR/PONLOCK_IMAGE_FILE_ERROR/DEFAULT_IMAGE_FILE_ERROR/UPGRADE_FLASH_START, check_device_is_up polling, swal Upgrade_Success -> login.html). DIFFERENCE: rendered only when !g_page_cstmfun.CF_WEB_UPGRADE || CF_WEB_UPGRADE == '2' || '3'; live CF_WEB_UPGRADE=1 so this card is NOT generated on live user UI. Destructive firmware upgrade."
+        }
+      ],
+      "notes": "User-sidebar version: User_Sidebar entry ['Management_Device_u_control.js','LANG_DEVICE_MANAGEMENT','mgmt_device'] for page_priv 0 (index_u.html). Only two cards generated: Commit/Reboot and Timely Reboot, plus conditional firmware Upgrade card (CF_WEB_UPGRADE 2/3; live value 1 => hidden). No factory reset, config download/upload, save/cancel default, or maintain finish forms exist in this file. Document ready hides nonexistent #set_current_config_to_default_submit_Table, #cancel_current_config_to_default_submit, #Upload_Config_file_to_default_submit. Same FMask csrfMask injection and ajaxForm response handling as admin page."
+    },
+    {
+      "id": "mgmt_user",
+      "access": [
+        "admin",
+        "subadmin",
+        "user"
+      ],
+      "control_file": "Management_User_control.js",
+      "title": "User Manage (LANG_USER_MANAGEMENT)",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Global FMask_init CSRF token fetch (1s timer and after ajaxForm callback); injects hidden csrfMask into management_user_form (login_form excluded). POST needs it."
+        },
+        {
+          "path": "boaform/getASPdata/initManageUserPage",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously via OneForAll('getASPdata/initManageUserPage',5,0,0,0) in ready; Page_data_obj_init fills Manag_User_Page_Data; set_obj_data_to_html puts oldUserName into disabled input name=oldUserName. Backend strings show 'oldUserName=%s' (and 'oldUserName='). No other fields consumed."
+        }
+      ],
+      "actions": [
+        {
+          "id": "change_password",
+          "title": "Change password",
+          "action": "boaform/getASPdata/new_formPasswordSetup",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "oldUserName",
+              "label": "Username",
+              "type": "text",
+              "default": "from initManageUserPage oldUserName",
+              "required": false,
+              "constraints": "maxlength 32; input disabled so not submitted",
+              "notes": "id origin_user_name, name oldUserName, attribute disabled (D[5]='disabled'); populated by set_obj_data_to_html; display only."
+            },
+            {
+              "name": "oldPasswd",
+              "label": "Old Password",
+              "type": "password",
+              "required": true,
+              "constraints": "non-empty; maxlength 32; server verifies and returns LANG_ERROR_INPUT_OLD_USER_PASSWORD_ERROR on mismatch",
+              "notes": "id old_password name oldPasswd maxlength 32."
+            },
+            {
+              "name": "newPasswd",
+              "label": "New Password",
+              "type": "password",
+              "required": true,
+              "constraints": "6-32 chars; allowed chars only 0-9 a-z A-Z . : - _ space / @ ! ~ # $ % ^ * ( ) + = ?; at least 2 of 4 character classes (digits, uppercase, lowercase, specials) via sji_checkLoginPsk; must differ from old password (server token LANG_PSWD_SHOULD_NOT_BE_SAME)",
+              "notes": "id new_password name newPasswd maxlength 32. Tips show LANG_MGM_USER_PASSWORD_RULE1-4."
+            },
+            {
+              "name": "affirmPasswd",
+              "label": "Confirm Password",
+              "type": "password",
+              "required": true,
+              "constraints": "non-empty; maxlength 32; must equal newPasswd",
+              "notes": "id affirmPasswd name affirmPasswd maxlength 32."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form management_user_form (declared with only ['form',id,action], no ajaxForm flag; manually bound via $('#management_user_form').ajaxForm(function(data){...}) in ready). Submit button management_user_config_submit default label 'Submit' (arrLang wan_submit); base_control_js_generate runs check_passwd() (old non-empty; new non-empty/6-32/sji_checkLoginPsk; confirm non-empty/equal), then shows #waiting_animation and submits. key_monitor(): document keyup Enter (keyCode 13) toggles key_flag and clicks submit on every other Enter press. ajaxForm callback first calls FMask_init(); if response contains LANG_PSWD_SHOULD_NOT_BE_SAME -> swal_check_warning #new_password; LANG_PSWD_IS_INVALID -> swal_check_warning #new_password; LANG_ERROR_INPUT_OLD_USER_PASSWORD_ERROR -> swal_check_warning #old_password; 'Successs' (exact typo matching backend string) -> hide waiting, swal LANG_SUBMIT_SUCCESS, redirect login.html on dismiss. Backend also emits length/class error texts. Changes password of logged-in admin/user account (backend string 'useradmin password has been changed successfully'). Not destructive to data but logs user out."
+        }
+      ],
+      "notes": "Present in BOTH Admin_Sidebar and User_Sidebar under id mgmt_user (page_priv 1 admin, 2 subadmin, 0 user). Document ready uses $(document.ready).ready(...) quirk (still registers callback). Card title LANG_USER_MANAGEMENT 'User Manage'; tips LANG_MGM_USER_PASSWORD_RULE1-4. No explicit ajaxForm flag in table definition; submit click uses check_passwd and jQuery form plugin ajaxForm submits via XHR. No destructive actions."
+    },
+    {
+      "id": "mgmt_log",
+      "access": [
+        "admin",
+        "subadmin"
+      ],
+      "control_file": "Management_Log_File_control.js",
+      "title": "Log Manage (LANG_LOG_FILE_MANAGEMENT)",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Global FMask_init CSRF token fetch (1s timer and after ajaxForm callbacks); injects hidden csrfMask into all forms on page."
+        },
+        {
+          "path": "boaform/getASPdata/get_System_log_Page_data",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously via OneForAll('getASPdata/get_System_log_Page_data',5,0,0,0) in ready; fills System_log_page_data: syslogEnable, recordLevel, dispLevel, sysMode, logAddr, logPort (backend strings syslogEnable=%u, recordLevel=%u, dispLevel=%u). If sysMode undefined, hides #B_sysMode_Table/#B_logAddr_Table/#B_logPort_Table. If logAddr == '0.0.0.0' and logPort == '0', JS sets LOG_PM.logPort.val('514') (input value 514)."
+        },
+        {
+          "path": "boaform/getASPdata/get_user_log_status",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called via getASPdata('get_user_log_status') only inside User_Config_Log_Page_init(), which runs only if !g_page_attr.no_web_user_log. On live custom_page page_attr=56627201 has bit16=0 -> no_web_user_log=true, so this request and whole User Log UI are skipped (and proc_page_custom removes #User_Config_Log_Page). Returns user_log_enable=0|1."
+        }
+      ],
+      "actions": [
+        {
+          "id": "save_syslog_config",
+          "title": "System Log configuration",
+          "action": "boaform/getASPdata/formSysLogConfig",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "syslogEnable",
+              "label": "Log",
+              "type": "checkbox",
+              "default": "from get_System_log_Page_data syslogEnable",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Rendered as switch row B_syslogEnable: checkbox #B_syslogEnable.switch-input controls hidden input name=syslogEnable (the posted field); card switch_std=['0','1']; set_obj_data_to_html sets hidden value and checked state."
+            },
+            {
+              "name": "recordLevel",
+              "label": "Log Level",
+              "type": "select",
+              "default": "from get_System_log_Page_data recordLevel",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Emergency"
+                },
+                {
+                  "value": "1",
+                  "label": "Alert"
+                },
+                {
+                  "value": "2",
+                  "label": "Critical"
+                },
+                {
+                  "value": "3",
+                  "label": "Error"
+                },
+                {
+                  "value": "4",
+                  "label": "Warning"
+                },
+                {
+                  "value": "5",
+                  "label": "Notice"
+                },
+                {
+                  "value": "6",
+                  "label": "Infomational"
+                },
+                {
+                  "value": "7",
+                  "label": "Debugging"
+                }
+              ],
+              "required": false,
+              "constraints": "0-7",
+              "notes": "menu row B_recordLevel: dropdown B_recordLevel_Link + hidden input name=recordLevel."
+            },
+            {
+              "name": "dispLevel",
+              "label": "Display Level",
+              "type": "select",
+              "default": "from get_System_log_Page_data dispLevel",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Emergency"
+                },
+                {
+                  "value": "1",
+                  "label": "Alert"
+                },
+                {
+                  "value": "2",
+                  "label": "Critical"
+                },
+                {
+                  "value": "3",
+                  "label": "Error"
+                },
+                {
+                  "value": "4",
+                  "label": "Warning"
+                },
+                {
+                  "value": "5",
+                  "label": "Notice"
+                },
+                {
+                  "value": "6",
+                  "label": "Infomational"
+                },
+                {
+                  "value": "7",
+                  "label": "Debugging"
+                }
+              ],
+              "required": false,
+              "constraints": "0-7",
+              "notes": "menu row B_dispLevel: dropdown B_dispLevel_Link + hidden input name=dispLevel."
+            },
+            {
+              "name": "sysMode",
+              "label": "Storage Mode",
+              "type": "select",
+              "default": "from get_System_log_Page_data sysMode",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "none"
+                },
+                {
+                  "value": "1",
+                  "label": "Local"
+                },
+                {
+                  "value": "2",
+                  "label": "Remote"
+                },
+                {
+                  "value": "3",
+                  "label": "Both"
+                }
+              ],
+              "required": false,
+              "constraints": "0-3",
+              "notes": "menu row B_sysMode: dropdown B_sysMode_Link + hidden input name=sysMode."
+            },
+            {
+              "name": "logAddr",
+              "label": "Server IP Address",
+              "type": "text",
+              "default": "from get_System_log_Page_data logAddr",
+              "required": false,
+              "constraints": "when syslogEnable==1 and sysMode is 2 or 3: valid IPv4 (checkHostIP non-empty, first octet 1-223, last octet 0-254, no loopback/invalid); not validated otherwise",
+              "notes": "id B_logAddr name logAddr; no explicit maxlength."
+            },
+            {
+              "name": "logPort",
+              "label": "Server UDP Port",
+              "type": "text",
+              "default": "from get_System_log_Page_data logPort (set to '514' if loaded 0 and logAddr 0.0.0.0)",
+              "required": false,
+              "constraints": "when syslogEnable==1 and sysMode is 2 or 3: integer 1-65535 (sji_checkdigitrange)",
+              "notes": "id B_logPort name logPort."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card heading combines LANG_SYSTEM_LOG + LANG_CONFIG => 'System Log Config'; tips LANG_SYSLOG_CONFIGURATION_PAGE_1 and _2. Form System_log_form; submit System_log_submit default 'Submit'; check_remote validates logAddr/logPort only when syslogEnable=='1' and sysMode in ('2','3'), else returns true. Standard ajaxForm set='1' (success -> Submit Success alert, else L(data)). Global_click_monitoring binds .container-fluid click: syslogEnable==0 hides B_recordLevel/B_dispLevel/B_sysMode and B_logAddr/B_logPort tables; syslogEnable==1 shows recordLevel/dispLevel/sysMode and shows logAddr/logPort only sysMode 2 or 3; triggered once on ready."
+        },
+        {
+          "id": "system_log_list",
+          "title": "Access Records (view system log popup)",
+          "action": "boaform/getASPdata/sysLogList",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "target",
+              "label": "Log target",
+              "type": "hidden",
+              "default": "systemlog",
+              "required": false,
+              "constraints": "fixed 'systemlog'",
+              "notes": "Hidden input in showlog_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card 'LOG Info' (LANG_DEVICE_LOG) contains #show_log and #clr_and_savelog. Form showlog_form; submit show_log_submit labeled 'Access Records' (LANG_ACCESS_RECORDS). Check callback show_flow_window_and_wait opens layer popup id log_show width 850px height 500px with spinner and table headers Date/Time, Severity, Info (LANG_DATE_TIME/LANG_SEVERITY/LANG_INFO), hides #waiting_animation after 10ms, returns true so form submits. ajaxForm set='1' with fail callback show_log_success (success_method undefined): non-'success' response runs show_log_success(data): 'nolist' -> hide spinner and append LANG_SYS_LOG_ALERT0 'There is not any system log.'; if contains '=' -> Page_data_obj_init parses newline key=value lines, each value split('&') into [date/time, severity, info] appended as rows to #log_list; else append LANG_ERROR. Read-only log viewer (POST because form)."
+        },
+        {
+          "id": "system_log_clear",
+          "title": "Clear Records",
+          "action": "boaform/getASPdata/formSysLog",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "'clr' for this button, 'saveLog' for Download Log",
+              "notes": "Hidden input in clr_and_savelog_form; check_action(tar) sets 'clr' when clicked id is clr_submit else 'saveLog'."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Form clr_and_savelog_form; submit clr_submit labeled 'Clear Records' (LANG_CLEAR_RECORDS). check_action sets input[name='action']='clr'. ajaxForm set='1' with fail callback saveLog_success (success_method undefined): response 'success' -> default ajaxForm alert LANG_SUBMIT_SUCCESS; any other response -> fail callback saveLog_success sees action != 'saveLog' and alerts LANG_ERROR. Destructive: clears device system log records."
+        },
+        {
+          "id": "system_log_download",
+          "title": "Download Log",
+          "action": "boaform/getASPdata/formSysLog",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "set to 'saveLog' for this button",
+              "notes": "check_action(tar) sets input[name='action']='saveLog' for any submit id other than clr_submit (i.e. saveLog_submit)."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Submit saveLog_submit labeled 'Download Log' (LANG_DOWNLOAD_LOG). Server returns raw syslog text (not literal 'success'), so ajaxForm fail callback saveLog_success runs: action=='saveLog' -> txtDownload(data) -> _file_download(data,'syslogd','txt') downloads 'syslogd.txt' and alerts LANG_DOWNLOAD_SUCCESS 'Download success!'. Read-only download (POST form)."
+        },
+        {
+          "id": "user_log_toggle",
+          "title": "User Log Enable",
+          "action": "boaform/getASPdata/from_user_log_status",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "user_log_enable",
+              "label": "User Log Enable",
+              "type": "checkbox",
+              "default": "from get_user_log_status user_log_enable",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row D[1]='user_log_enable' renders checkbox id user_log_enable (class switch-input) and hidden input name=user_log_enable (posted); card std ['0','1']; base_control click updates hidden value from checkbox; change event triggers form submit."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Built via APG.new inside User_Config_Log_Page_init only when !g_page_attr.no_web_user_log (live page_attr bit16=0 => hidden). Card title 'User Log'. Form user_log_status_change (note typo 'from_user_log_status'), NO submit button; $('#user_log_enable').on('change') shows #waiting_animation, async=true, submits form. ajaxForm set='1' success callback change_status_success (if pm_user.user_log_enable.val()=='1' alert 'User log switch to enable' else 'User log switch to disable') plus default Submit Success alert; fail callback change_status_error flips hidden value back (1->0 or 0->1) and alerts 'Enable user log failed'/'Disable user log failed'. Toggles user web login/log audit log; non-destructive config toggle."
+        },
+        {
+          "id": "user_log_show",
+          "title": "Show User Log (popup, GET)",
+          "action": "boaform/getASPdata/get_user_log",
+          "method": "GET",
+          "enctype": "none",
+          "fields": [],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "Button #show_user_log labeled 'Show User Log' (only if User Log section enabled) calls APG.new_flow: layer popup id show_user_log_page name 'User Log' width 850, appends #current_user_log; init_method does XMLHttpRequest GET /boaform/getASPdata/get_user_log with responseType='blob' (status 200), FileReader.readAsText, parses each line for timestamp /[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}/, info / :: (.*)/, IP\\[([^ ]*)\\]/, Username\\[([^ ]*)\\]/, then APG.new_tbl displaying columns Time, IP, Username, Info. Read-only."
+        },
+        {
+          "id": "user_log_download",
+          "title": "Download User Log (GET)",
+          "action": "boaform/getASPdata/get_user_log",
+          "method": "GET",
+          "enctype": "none",
+          "fields": [],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "Button #down_load_user_log click runs get_bin_file('/boaform/getASPdata/get_user_log','User_Log.txt'): XHR GET responseType blob, on 200 creates anchor download 'User_Log.txt' via FileReader data URL. Only bound if User Log section enabled. Read-only."
+        }
+      ],
+      "notes": "Access: Admin_Sidebar entry ['Management_Log_File_control.js','LANG_LOG_FILE_MANAGEMENT','mgmt_log'] for admin/subadmin. LIVE GATING SURPRISE: live custom_page.txt page_attr=56627201 (0x3601001) has bit8=0 => g_page_attr.no_sys_log=true => proc_page_custom() removes sidebar link a[js='Management_Log_File_control.js'] (Log Manage hidden in live sidebar), and bit16=0 => g_page_attr.no_web_user_log=true => User_Config_Log_Page_init() skipped and #User_Config_Log_Page removed from DOM. JS file/endpoints remain as documented if loaded directly. Log_Page has 4 rows: System Log Config card, LOG Info card (shows #show_log and #clr_and_savelog), showlog form (popup viewer), clr/saveLog form. LOG_PM = Auto_Page_generate(Log_Page). No sample responses for these endpoints in capture-files/live or status-samples."
+    },
+    {
+      "id": "mgmt_other",
+      "access": [
+        "admin",
+        "subadmin"
+      ],
+      "control_file": "Management_Other_control.js",
+      "title": "Other Manage (LANG_OTHER_MANAGEMENT)",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "FMask_init called directly in document.ready and by global 1s timer; injects hidden csrfMask into every generated form. All POST actions need csrfMask."
+        },
+        {
+          "path": "boaform/getASPdata/initWANModePage",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called unconditionally at start of Wan_Mode_Page_Init via OneForAll('getASPdata/initWANModePage',5,0,0,0); fills Wan_Mode_Page_Data: AutoPonMode, PonMode, wanphypt (backend strings also PonMode=%d, PonModeSpeed=%d). Card rendered if !g_page_cstmfun.CF_WEB_PONMODE || CF_WEB_PONMODE == '1' (live CF_WEB_PONMODE=1 -> shown)."
+        },
+        {
+          "path": "boaform/getASPdata/initDevTypePage",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called unconditionally at start of DevType_Page_Init via OneForAll; fills DevType_Page_Data.DeviceType (backend DeviceType=%d). Card rendered only if !g_page_cstmfun.CF_WEB_CFG_DEVTYPE || CF_WEB_CFG_DEVTYPE == '1'; live CF_WEB_CFG_DEVTYPE=0 (truthy string, not '1') -> card NOT rendered on live."
+        },
+        {
+          "path": "boaform/getASPdata/initRSTBTNpage",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called unconditionally at start of RSTBTN_Page_Init via OneForAll; fills RSTBTN_Page_data.RSTMode (backend RSTMode=%d). Card rendered only if !g_page_cstmfun.CF_WEB_RSTBTN_BLOCK || CF_WEB_RSTBTN_BLOCK == '1'; live CF_WEB_RSTBTN_BLOCK=0 (truthy string, not '1') -> card NOT rendered on live."
+        }
+      ],
+      "actions": [
+        {
+          "id": "wan_mode",
+          "title": "Uplink Mode / WAN mode configuration",
+          "action": "boaform/getASPdata/formWANMode",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "AutoPonMode",
+              "label": "PON Auto Switch",
+              "type": "checkbox",
+              "default": "from initWANModePage AutoPonMode",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "switch row D[1]='AutoPonMode': checkbox id AutoPonMode.switch-input + hidden input name=AutoPonMode (posted); card std ['0','1']."
+            },
+            {
+              "name": "PonMode",
+              "label": "Uplink Mode",
+              "type": "select",
+              "default": "from initWANModePage PonMode",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "LAN"
+                },
+                {
+                  "value": "1",
+                  "label": "GPON"
+                },
+                {
+                  "value": "2",
+                  "label": "EPON"
+                }
+              ],
+              "required": false,
+              "constraints": "0,1,2 (LAN option hidden on live when CF_WEB_LAN_UPLINK_MODE=0)",
+              "notes": "menu row PonMode: dropdown id PonMode_Link + hidden input name=PonMode. After render, if !CF_WEB_LAN_UPLINK_MODE || CF_WEB_LAN_UPLINK_MODE=='0' (live 0), JS hides dropdown option a[value='0'] (LAN) and hides wanphypt row. Backend string 'EPON mode can't change'."
+            },
+            {
+              "name": "wanphypt",
+              "label": "WAN Port",
+              "type": "select",
+              "default": "from initWANModePage wanphypt",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "LAN1"
+                },
+                {
+                  "value": "1",
+                  "label": "LAN2"
+                },
+                {
+                  "value": "2",
+                  "label": "LAN3"
+                },
+                {
+                  "value": "3",
+                  "label": "LAN4"
+                },
+                {
+                  "value": "4",
+                  "label": "LAN5"
+                }
+              ],
+              "required": false,
+              "constraints": "0-4; visible option subset controlled by CF_WEB_LAN_UPLINK_MODE and page_attr bits 24-28",
+              "notes": "menu row B_wanphypt: dropdown id B_wanphypt_Link + hidden input name=wanphypt. Row kept hidden unless PonMode=='0' (bound #wan_mode_row click handler shows row when PonMode=='0' else hides; triggered once on init). When shown, hides options where (parseInt(g_page_cstmfun.page_attr) & (1<<(24+port)))==0; live page_attr=56627201 has bits 24,25 set => LAN1/LAN2 visible, LAN3-5 hidden."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Card 'Uplink Mode Config' (LANG_WAN_MODE + Config) with tips LANG_WAN_MODE_NOTE 'Device will auto reboot after switching uplink mode!'. Form wan_mode_form; submit wan_mode_submit default label 'Submit'; standard ajaxForm set='1' (success -> Submit Success alert, else L(data)). Backend strings AutoPonMode=%d, PonMode=%d, wanphypt=%d. Destructive: switching uplink mode auto-reboots device and changes PON/LAN uplink behavior. Live shows this card (CF_WEB_PONMODE=1)."
+        },
+        {
+          "id": "devtype",
+          "title": "Device Type configuration (SFU/HGU)",
+          "action": "boaform/getASPdata/formDevType",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "DeviceType",
+              "label": "Device Type",
+              "type": "select",
+              "default": "from initDevTypePage DeviceType",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "SFU"
+                },
+                {
+                  "value": "1",
+                  "label": "HGU"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "menu row DeviceType: dropdown id DeviceType_Link + hidden input name=DeviceType."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Card 'Device Type Config' with tips LAN_DEV_TYPE_CFG_NOTE1 'When changing Device Type, Device will reboot, and all wan connections will be deleted automatically.' and LAN_DEV_TYPE_CFG_NOTE2 ''. Form devtype_form; submit devtype_submit default 'Submit'; standard ajaxForm set='1'. Backend strings DeviceType=%d, 'set deviceType failed: %s %d'. NOT rendered on live: condition !CF_WEB_CFG_DEVTYPE || CF_WEB_CFG_DEVTYPE == '1' is false for live value '0' (non-empty string truthy, not '1'). Destructive: changes device type, reboots and deletes all WAN connections."
+        },
+        {
+          "id": "reset_button_mode",
+          "title": "Reset Button configuration (Block Reset Button / RSTMode)",
+          "action": "boaform/getASPdata/formRstMode",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "RSTMode",
+              "label": "Block Reset Button",
+              "type": "checkbox",
+              "default": "from initRSTBTNpage RSTMode",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (reset button usable)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (reset button blocked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "switch row D[1]='RSTMode': checkbox id RSTMode.switch-input + hidden input name=RSTMode (posted); card std ['0','1']."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card 'ReSet Configuration' (LANG_RSTBTN_CONFIG) with tips LANG_RSTBTN_NOTE 'When this button is turned on, the hardware reset button cannot be used'. Form rstbtn_form; submit RST_submit default label 'Submit'; standard ajaxForm set='1'. Backend strings RSTMode=%d. NOT rendered on live: condition !CF_WEB_RSTBTN_BLOCK || CF_WEB_RSTBTN_BLOCK == '1' is false for live value '0'. Mutating config toggle that disables/enables hardware reset button; no immediate reboot or data loss (marked non-destructive)."
+        },
+        {
+          "id": "menu_layout",
+          "title": "Menu Layout Select (menu type)",
+          "action": "boaform/getASPdata/set_menu_type",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "is_vertical_layout",
+              "label": "Menu Layout Select",
+              "type": "select",
+              "default": "determined by get_custom_menu_type() bit2 (0 horizontal, 1 vertical)",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Horizontal"
+                },
+                {
+                  "value": "1",
+                  "label": "Vertical"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "menu row is_vertical_layout: dropdown id is_vertical_layout_Link + hidden input name=is_vertical_layout; JS calls set_obj_data_to_html({is_vertical_layout: (custom_menu_type & 4)?1:0})."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "CONDITIONAL: Page_Select_Menu_Type returns immediately if typeof get_custom_menu_type === 'undefined' (not defined anywhere in shipped JS tree -> card absent on live). Otherwise reads bitmask get_custom_menu_type(): bit0 func_enable, bit1 can_control_on_web, bit2 is_vertical_layout; returns if bit0==0 or bit1==0. Built via APG.new; card heading menu_layout_select 'Menu Layout Select'. Form id set_menu_type with attribute string action=\"/boaform/getASPdata/set_menu_type\"method=\"POST\" (missing space before method; browser HTML parser still creates method=POST attribute). ajaxForm set='1' success callback page_refresh: setTimeout 800ms location.reload(); default ajaxForm_init also alerts Submit Success. Submit button menu_layout_submit default 'Submit'. UI-only layout preference; non-destructive."
+        }
+      ],
+      "notes": "Access: Admin_Sidebar entry ['Management_Other_control.js','LANG_OTHER_MANAGEMENT','mgmt_other'] for admin/subadmin. document.ready calls Wan_Mode_Page_Init(), RSTBTN_Page_Init(), DevType_Page_Init(), Page_Select_Menu_Type(), FMask_init() in that order; all three GET init requests fire even when cards are conditionally hidden. LIVE VISIBILITY from live-samples/custom_page.txt: CF_WEB_PONMODE=1 (Uplink Mode shown), CF_WEB_RSTBTN_BLOCK=0 (ReSet Configuration hidden), CF_WEB_CFG_DEVTYPE=0 (Device Type hidden), CF_WEB_LAN_UPLINK_MODE=0 (LAN uplink option + wanphypt row hidden), page_attr=56627201 (bits24,25 -> LAN1/LAN2 port options only), and get_custom_menu_type undefined (Menu Layout hidden). So only Uplink Mode card appears on live. All POST forms get csrfMask injected by FMask_init."
+    }
+  ]
+}

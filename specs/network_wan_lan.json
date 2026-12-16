@@ -1,0 +1,2017 @@
+{
+  "group": "network WAN/LAN",
+  "pages": [
+    {
+      "id": "net_wan",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Network_WAN_control.js",
+      "title": "WAN",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/initPageEth",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous OneForAll GET used by WAN_Data_init() to build the lkname dropdown and WAN_DATA. Response is newline key=value lines where every value is itself &-delimited key=value (nested via nest_obj_init), e.g. <linkname>=index=1&upmode=1&napt=...&vid=...&itfGroup=...&encodePppUserName=...; entries whose key contains \"_VID_\" are listed as existing WAN links; each value is parsed by set_obj_data_to_html when selected. No captured sample file in capture-files/live (related live status samples: listWanConfig.txt, listWanConfigIpv6.txt, get_pppoe_status.txt)."
+        },
+        {
+          "path": "boaform/getASPdata/get_Reserve_Vlan",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Synchronous OneForAll GET at page load; Reserve_vlan_process() splits by comma, iterates i < parts.length-1 (ignores trailing segment), keeps values 0 < v < 4096, adds to reservedVlan (already [0,4096]) and builds alertVlanStr. Used to reject reserved VLAN IDs in WAN vid validation. Also re-fetched by global new_check_vlan() (Binding page validation). No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/get_system_mtu",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous OneForAll GET; Page_data_obj_init parses uMTU into global system_mtu used as upper bound for WAN mtu validation. Same endpoint used by MTU page. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/get_wan_bind_list",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "json",
+          "notes": "Fetched by getASPdata(\"get_wan_bind_list\") inside Binding_selection_init(). $.parseJSON result is a map of bind bit index -> language key (e.g. {\"0\":\"port_1\",...}); JS creates hidden divs in #Binding_selection with value=<bit index> and text arrLang[lang][langKey]. check_port_binding_exist() scans bits 0..12. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/new_ShowPortMapping",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "OneForAll GET in Binding_selection_hide_init(); parsed by Page_data_obj_init into key -> \"0\"/\"1\" (keys are port labels such as LAN1/LAN2 or SSID names). For each key with value \"1\", the #Binding_selection div whose value equals sys_portmap[key] is shown (all other port divs remain display:none). Also used by Binding page to build port rows. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/sys_portmap",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "json",
+          "notes": "JSON fetched with getASPdata(\"sys_portmap\") and $.parseJSON'd; maps port label key (e.g. LAN1) -> bind bit index string used to match #Binding_selection div[value]. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/init_NAT_Setting",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous OneForAll GET in NAT_Data_init(); Page_data_obj_init fills NAT form hidden field nat_type (e.g. nat_type=1). No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Fetched synchronously by FMask_init() via OneForAll; returned CSRF token string is injected as hidden input csrfMask into every <form> except login_form. Called during page init and again after ajaxForm responses (also global setTimeout(FMask_init,1000) in language_support.js)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "wan_save_link",
+          "title": "Save WAN connection (button WAN_Config_Submit)",
+          "action": "boaform/getASPdata/formEthernet",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "lkname",
+              "label": "Connectin Name",
+              "type": "select",
+              "options": [
+                {
+                  "value": "new",
+                  "label": "Add New Wan"
+                }
+              ],
+              "required": true,
+              "notes": "Dynamic menu built by WAN_Data_init(): first option is [\"new\", arrLang[lang][\"LANG_ADD_NEW_WAN_LINK\"] = \"Add New Wan\"]; then for every key in the GET getASPdata/initPageEth response whose name contains \"_VID_\" an option [obj[key][\"index\"], key] is pushed (value = WAN index e.g. \"1\"; label = full link name e.g. \"1_TR069_INTERNET_R_VID_166\"). Selecting an existing option populates the form from WAN_DATA[option text]; selecting \"new\" loads default_data and resets fields. Hidden field lst receives the option text (link name), not this value."
+            },
+            {
+              "name": "lkmode",
+              "label": "Mode",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Bridge"
+                },
+                {
+                  "value": "1",
+                  "label": "Route"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=lkmode. New-link default is set by JS to \"0\" (Bridge); existing link sets lkmode = parseInt(cmode) >= 1 ? 1 : 0. Option click handler .B_lkmode: Bridge sets disableLanDhcp=1, napt=0, and if applicationtype not in {1,3,2052} sets it to 1; Route sets disableLanDhcp=0 and napt=1 unless applicationtype in {2,4,5}. Also drives field visibility via #Network_WAN_Row click handler."
+            },
+            {
+              "name": "IpProtocolType",
+              "label": "IP Version",
+              "type": "select",
+              "default": "3",
+              "options": [
+                {
+                  "value": "3",
+                  "label": "IPv4/IPv6"
+                },
+                {
+                  "value": "1",
+                  "label": "IPv4"
+                },
+                {
+                  "value": "2",
+                  "label": "IPv6"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=IpProtocolType. New default \"3\" (IPv4/IPv6). Drives IPv4/IPv6/DS-Lite field visibility and validation."
+            },
+            {
+              "name": "ipmode",
+              "label": "Connection Mode",
+              "type": "radio",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "DHCP"
+                },
+                {
+                  "value": "1",
+                  "label": "Static"
+                },
+                {
+                  "value": "2",
+                  "label": "PPPoE"
+                }
+              ],
+              "required": false,
+              "notes": "Buttons are #B_ipmode0/1/2 setting hidden input name=ipmode. New default \"0\" (DHCP); existing link derives ipmode from cmode/ipDhcp/IpProtocolType/AddrMode. Clicking PPPoE sets mtu=1492; clicking DHCP sets mtu=1500 + dnsMode=1 + dnsv6Mode=1; clicking Static sets mtu=1500. Static route mode (lkmode=1 & ipmode=1) shows ipAddr/netMask/remoteIpAddr and forces AddrMode to 2 (Manual)."
+            },
+            {
+              "name": "napt",
+              "label": "Enabled NAT",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=napt, values 0/1. New-link default 0. UI label composed from arrLang LANG_ENABLED + \" NAT\". Forced 0 in Bridge mode and for applicationtype 2/4/5 (TR069/VOIP); forced 1 for Route with other service types. Visibility not hidden by JS."
+            },
+            {
+              "name": "vlan",
+              "label": "Enabled Vlan",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=vlan, values 0/1. New-link default 0. When 1, vid/vprio rows are shown/validated; when 0 they are hidden and vprio reset to 0."
+            },
+            {
+              "name": "vid",
+              "label": "Vlan ID",
+              "type": "text",
+              "default": "0",
+              "constraints": "maxlength=4; integer 0-4096 when vlan=1; must not be in reservedVlan list (starts with [0,4096] plus IDs from getASPdata/get_Reserve_Vlan)",
+              "required": false,
+              "notes": "Validated in WAN_PAGE_check_input only when vlan switch == \"1\": sji_checkdigitrange(vid,0,4096) must pass and check_vlan_reserved(vid) must be false; error text LANG_INVALID_VLAN_RANGE + reserved list. check_vlan_exist() is defined but its call is disabled via if (0)."
+            },
+            {
+              "name": "vprio",
+              "label": "802.1p",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "NONE"
+                },
+                {
+                  "value": "1",
+                  "label": "0"
+                },
+                {
+                  "value": "2",
+                  "label": "1"
+                },
+                {
+                  "value": "3",
+                  "label": "2"
+                },
+                {
+                  "value": "4",
+                  "label": "3"
+                },
+                {
+                  "value": "5",
+                  "label": "4"
+                },
+                {
+                  "value": "6",
+                  "label": "5"
+                },
+                {
+                  "value": "7",
+                  "label": "6"
+                },
+                {
+                  "value": "8",
+                  "label": "7"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=vprio. Displayed 802.1p priority labels are offset: value 0 = NONE, value 1..8 display 0..7. New-link default 0."
+            },
+            {
+              "name": "mtu",
+              "label": "MTU",
+              "type": "text",
+              "default": "1500",
+              "constraints": "maxlength=5; integer 650..system_mtu (from getASPdata/get_system_mtu uMTU) for DHCP/Static; integer 650..(system_mtu-8) for PPPoE",
+              "required": true,
+              "notes": "New-link default 1500; PPPoE option click sets 1492. Validated for all ipmode values; error strings say 650-1500 or 650-1492 but upper bound is JS variable system_mtu / system_mtu-8."
+            },
+            {
+              "name": "pppUsername",
+              "label": "Username",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=62; required 1-64 chars (sji_checkpppacc) when lkmode=1 and ipmode=2 (PPPoE)",
+              "required": false,
+              "notes": "Loaded for existing links from htmlDecode(decode64(tmp.encodePppUserName)). Before submit JS base64-encodes it into hidden encodePppUserName via encode64() and then clears pppUsername to \"\" (only encoded value is transmitted)."
+            },
+            {
+              "name": "pppPassword",
+              "label": "Password",
+              "type": "password",
+              "default": "",
+              "constraints": "maxlength=32; required 1-32 chars (sji_checkpppacc) when lkmode=1 and ipmode=2; all-'*' value allowed only for existing link (rejected when lkname=\"new\")",
+              "required": false,
+              "notes": "Before submit JS base64-encodes it into hidden encodePppPassword via encode64() and clears pppPassword to \"\" (only encoded value is transmitted). Existing link loading does not decode password into this field (set_obj_data_to_html(tmp) may fill it from response if present)."
+            },
+            {
+              "name": "pppServiceName",
+              "label": "Service-Name",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=32; 1-32 chars sji_checkpppacc if non-empty and lkmode=1 & ipmode=2",
+              "required": false,
+              "notes": "Visibility: shown when CF_WAN_PPPOE_HIDE_SERNAME == \"0\" (live custom_page value is \"0\"). If CF_WAN_PPPOE_SERNAME != \"-\", JS sets readonly=true (live value is \"-\", so editable)."
+            },
+            {
+              "name": "pppCtype",
+              "label": "PPP type",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Continuous"
+                },
+                {
+                  "value": "1",
+                  "label": "Connect on Demand"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=pppCtype. New-link default 0. Force-reset to 0 when lkmode=0 (Bridge). Shown when route + PPPoE."
+            },
+            {
+              "name": "ipAddr",
+              "label": "IP Address",
+              "type": "text",
+              "default": "0.0.0.0",
+              "constraints": "maxlength=15; valid IPv4 (sji_checkvip) when lkmode=1 & ipmode=1 & IpProtocolType!=2",
+              "required": false,
+              "notes": "Shown/validated only for Route + Static IPv4. New-link default from default_data is 0.0.0.0."
+            },
+            {
+              "name": "netMask",
+              "label": "Subnet Mask",
+              "type": "text",
+              "default": "0.0.0.0",
+              "constraints": "maxlength=15; valid netmask (sji_checkmask) when lkmode=1 & ipmode=1 & IpProtocolType!=2",
+              "required": false,
+              "notes": "Shown/validated only for Route + Static IPv4."
+            },
+            {
+              "name": "remoteIpAddr",
+              "label": "Default Gateway",
+              "type": "text",
+              "default": "0.0.0.0",
+              "constraints": "maxlength=15; valid IPv4 (sji_checkvip) when lkmode=1 & ipmode=1 & IpProtocolType!=2",
+              "required": false,
+              "notes": "Shown/validated only for Route + Static IPv4."
+            },
+            {
+              "name": "dnsMode",
+              "label": "Request DNS",
+              "type": "checkbox",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=dnsMode, values 0/1. New-link default 1. For Static route (ipmode=1) JS forces dnsMode=0 and shows v4dns1/v4dns2. DHCP option click sets dnsMode=1. v4dns1/v4dns2 are validated only when non-empty, route, ipmode 0/1 and dnsMode==0."
+            },
+            {
+              "name": "v4dns1",
+              "label": "Primary DNS",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=15; valid IPv4 (sji_checkvip) when non-empty, lkmode=1, ipmode 0 or 1, dnsMode==0",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "v4dns2",
+              "label": "Standby DNS",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=15; valid IPv4 (sji_checkvip) when non-empty, lkmode=1, ipmode 0 or 1, dnsMode==0",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "applicationtype",
+              "label": "ServiceMode",
+              "type": "select",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "TR069_INTERNET"
+                },
+                {
+                  "value": "1",
+                  "label": "INTERNET"
+                },
+                {
+                  "value": "2",
+                  "label": "TR069"
+                },
+                {
+                  "value": "3",
+                  "label": "Other"
+                },
+                {
+                  "value": "4",
+                  "label": "VOIP"
+                },
+                {
+                  "value": "5",
+                  "label": "TR069_VOIP"
+                },
+                {
+                  "value": "6",
+                  "label": "VOIP_INTERNET"
+                },
+                {
+                  "value": "7",
+                  "label": "TR069_VOIP_INTERNET"
+                },
+                {
+                  "value": "2052",
+                  "label": "IPTV"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=applicationtype; label concatenated from LANG_SERVICE+LANG_MODE = \"ServiceMode\". New-link default 1 (INTERNET). Option 2052 label is replaced with g_page_cstmfun.CF_WAN_CUSTOM_SERVICE (live \"IPTV\") and removed entirely if CF_WAN_CUSTOM_SERVICE empty or \"-\". page_custom removes .B_applicationtype options 4,5,6,7 when no_voip set (live page_attr=56627201 -> no_voip=1, so VOIP options hidden). Bridge mode disables options value 0 and 2 (indexes 0 and 2) via bridge_mode(); Route mode re-enables all via route_mode(). Applicationtype 2/4/5 forces napt=0, itfGroup=0 and hides #Binding_selection."
+            },
+            {
+              "name": "disableLanDhcp",
+              "label": "Disable LAN DHCP",
+              "type": "checkbox",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=disableLanDhcp, values 0/1. New-link default 1. Bridge option sets 1; Route option sets 0."
+            },
+            {
+              "name": "itfGroup",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Bitmask of bound LAN/WLAN ports (integer). Hidden input name=itfGroup. Populated by clicking .justhover divs inside #Binding_selection: each div has value=<bit index from getASPdata/get_wan_bind_list JSON key>; click adds/subtracts (1 << parseInt(value)) using toggleClass('td_select'). Ports shown only when getASPdata/new_ShowPortMapping has value \"1\" for the key mapped through getASPdata/sys_portmap. Existing link sets selected bits from tmp.itfGroup. check_port_binding_exist() rejects overlap with any other WAN (*_VID_*) link, reporting the conflicting port label; applicationtype 2/4/5 forces itfGroup to 0."
+            },
+            {
+              "name": "AddrMode",
+              "label": "Global Ipv6 mode",
+              "type": "select",
+              "default": "1",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Stateless"
+                },
+                {
+                  "value": "2",
+                  "label": "Manual"
+                },
+                {
+                  "value": "16",
+                  "label": "DHCP"
+                },
+                {
+                  "value": "32",
+                  "label": "Auto"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=AddrMode. New-link default 1 (Stateless). Static route (ipmode=1) hides all options except value 2 (Manual) and sets AddrMode=2; other modes show all options except value 2 and map 2/0 to 1. Clicking option value 16 sets hidden iana=1, otherwise iana=0. AddrMode==2 triggers Ipv6Addr/Ipv6PrefixLen validation."
+            },
+            {
+              "name": "iapd",
+              "label": "DHCP Enabled Prefix Proxy",
+              "type": "checkbox",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=iapd, values 0/1. Label built from \"DHCP \" + LANG_ENABLED + \" \" + LANG_PREFIX + \" \" + LANG_PROXY. New-link default 1. Shown only when lkmode=1 and IpProtocolType!=1 (IPv6 capable)."
+            },
+            {
+              "name": "dslite_enable",
+              "label": "DS-Lite Enabled",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=dslite_enable, values 0/1. Shown only when lkmode=1 and IpProtocolType==2 (IPv6-only route). When 1 shows dslite_aftr_mode; when mode=1 also shows dslite_aftr_hostname."
+            },
+            {
+              "name": "dslite_aftr_mode",
+              "label": "AFTR Address Mode",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "DHCPv6"
+                },
+                {
+                  "value": "1",
+                  "label": "Manual"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=dslite_aftr_mode. When dslite_enable=1 and value 1, dslite_aftr_hostname is shown and required/validated as unicast IPv6 with no dot."
+            },
+            {
+              "name": "dslite_aftr_hostname",
+              "label": "AFTR Address/Domain",
+              "type": "text",
+              "default": "::",
+              "constraints": "maxlength=64; non-empty unicast IPv6 with no '.' (isUnicastIpv6Address + indexOf('.')==-1) when lkmode=1, IPv6 capable, dslite_enable=1 and dslite_aftr_mode=1",
+              "required": false,
+              "notes": "New-link default from default_data is \"::\"."
+            },
+            {
+              "name": "Ipv6Addr",
+              "label": "IPv6 Address",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=39; required global IPv6 (isGlobalIpv6Address) when lkmode=1 & IpProtocolType!=1 & ipmode=1 & AddrMode=2",
+              "required": false,
+              "notes": "Shown when Route + Static + IPv6 capable. Error LANG_PLEASE_INPUT_IPV6_ADDRESS_OR_SELECT_DHCPV6_CLIENT_OR_CLICK_SLAAC when empty. New-link default empty."
+            },
+            {
+              "name": "Ipv6PrefixLen",
+              "label": "IPv6 Prefix Length",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=3; integer 1..128 (getDigit(val,1)) when Ipv6Addr is validated (manual static IPv6)",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "Ipv6Gateway",
+              "label": "IPv6 Default Gateway",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=39; if non-empty must be unicast IPv6 (isUnicastIpv6Address) when manual static IPv6",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "dnsv6Mode",
+              "label": "Request DNSv6",
+              "type": "checkbox",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=dnsv6Mode, values 0/1. New-link default 1. Visibility: shown when lkmode=1 & IpProtocolType!=1 & ipmode!=1. Logic sets 0 (and shows/validates Ipv6Dns1/2) when (ipmode=0 & dnsv6Mode=0) or ipmode=1; otherwise sets dnsv6Mode=1 and hides Ipv6Dns1/2. DHCP option click sets dnsv6Mode=1."
+            },
+            {
+              "name": "Ipv6Dns1",
+              "label": "Primary DNS",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=39; if non-empty, unicast IPv6 (isUnicastIpv6Address) when lkmode=1, IpProtocolType!=1, ipmode 0 or 1, dnsv6Mode==0",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "Ipv6Dns2",
+              "label": "Standby DNS",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=39; if non-empty, unicast IPv6 (isUnicastIpv6Address) when lkmode=1, IpProtocolType!=1, ipmode 0 or 1, dnsv6Mode==0",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "cmode",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed before submit: lkmode=0 (Bridge) -> \"0\"; Route + ipmode=0 (DHCP) -> \"1\"; Route + ipmode=1 (Static) -> \"1\"; Route + ipmode=2 (PPPoE) -> \"2\". Also sent with delete form. Populated from initPageEth for existing link and used to derive lkmode/ipmode."
+            },
+            {
+              "name": "ipDhcp",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed before submit: Bridge -> \"0\"; Route + DHCP -> \"1\"; Route + Static -> \"0\"; Route + PPPoE -> \"0\". Populated from initPageEth."
+            },
+            {
+              "name": "encodePppUserName",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed before submit as encode64(pppUsername) using custom base64 table (A-Za-z0-9+/=); pppUsername input is then cleared. Existing link decodes this value to fill pppUsername."
+            },
+            {
+              "name": "encodePppPassword",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed before submit as encode64(pppPassword) using custom base64 table; pppPassword input is then cleared."
+            },
+            {
+              "name": "lst",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed: if lkname==\"new\" sets \"\"; otherwise sets selected dropdown option's text/link name via lkname.val(\"-name\") (e.g. \"1_TR069_INTERNET_R_VID_166\"). Sent with both save and delete actions to identify existing WAN link."
+            },
+            {
+              "name": "action",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed submit discriminator: \"sv\" when WAN_Config_Submit is clicked, \"rm\" when WAN_Config_Del is clicked. Initial value empty."
+            },
+            {
+              "name": "acnameflag",
+              "type": "hidden",
+              "default": "",
+              "notes": "No computation in this control JS; hidden input defined empty and may be filled from initPageEth response via set_obj_data_to_html."
+            },
+            {
+              "name": "iana",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed: clicking .B_AddrMode option sets \"1\" if AddrMode==16 (DHCP) else \"0\"; also may be populated from initPageEth (default_data has iana=0)."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id=Network_WAN_form; base_control_js_generate click handler on #WAN_Config_Submit calls check_Func WAN_PAGE_check_input(button): sets lst = (lkname==new ? \"\" : lkname option text), action=\"sv\", runs validation (port-binding conflict check against WAN_DATA *_VID_* entries, VLAN vid range/reserved when vlan=1, MTU 650..system_mtu or system_mtu-8 for PPPoE, static IPv4 addr/mask/gateway, PPPoE username 1-64/password 1-32/service-name 1-32 and all-star rule, DNS IPv4 when dnsMode=0, IPv6/DS-Lite/AddrMode/Ipv6Dns checks), then base64-encodes pppUsername/pppPassword into encodePppUserName/encodePppPassword and clears the plain fields, then sets cmode/ipDhcp from lkmode/ipmode. Submits via jquery.form ajaxForm; CSRF refreshed by FMask_init after response. Response semantics: data == \"success\" triggers success callback success_refresh(): removes #NAT_Choose_row and #Network_WAN_Row, calls WAN_MAIN() to rebuild page/re-fetch all init endpoints, then clicks .B_lkname last option (after add) or matching index option (after edit); generic ajaxForm_init also shows MyAlert(LANG_SUBMIT_SUCCESS). Any other response calls wrong_refresh(data) -> MyAlert(L(data)) (translates if data is a LANG_ key) and generic handler may also alert. No confirmation dialog. Note: default_data string contains extra keys with no inputs in this form (index, upmode, brmode, pppAuth, pppACName, dgw, vpass, qos, PPPoEProxyEnable, PPPoEProxyMaxUser, enableBridgeIgmp, bandctl_en/us/ds, slacc, staticIpv6, DSLiteRemoteIP, itfenable) which are not submitted. Also success_refresh triggers only when action still \"sv\" and lkname new/non-new."
+        },
+        {
+          "id": "wan_delete_link",
+          "title": "Delete selected WAN connection (button WAN_Config_Del, destructive)",
+          "action": "boaform/getASPdata/formEthernet",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "lkname",
+              "label": "Connectin Name",
+              "type": "select",
+              "options": [
+                {
+                  "value": "new",
+                  "label": "Add New Wan"
+                }
+              ],
+              "required": false,
+              "notes": "Dynamic menu built by WAN_Data_init(): first option is [\"new\", arrLang[lang][\"LANG_ADD_NEW_WAN_LINK\"] = \"Add New Wan\"]; then for every key in the GET getASPdata/initPageEth response whose name contains \"_VID_\" an option [obj[key][\"index\"], key] is pushed (value = WAN index e.g. \"1\"; label = full link name e.g. \"1_TR069_INTERNET_R_VID_166\"). Selecting an existing option populates the form from WAN_DATA[option text]; selecting \"new\" loads default_data and resets fields. Hidden field lst receives the option text (link name), not this value."
+            },
+            {
+              "name": "lkmode",
+              "label": "Mode",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Bridge"
+                },
+                {
+                  "value": "1",
+                  "label": "Route"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=lkmode. New-link default is set by JS to \"0\" (Bridge); existing link sets lkmode = parseInt(cmode) >= 1 ? 1 : 0. Option click handler .B_lkmode: Bridge sets disableLanDhcp=1, napt=0, and if applicationtype not in {1,3,2052} sets it to 1; Route sets disableLanDhcp=0 and napt=1 unless applicationtype in {2,4,5}. Also drives field visibility via #Network_WAN_Row click handler."
+            },
+            {
+              "name": "IpProtocolType",
+              "label": "IP Version",
+              "type": "select",
+              "default": "3",
+              "options": [
+                {
+                  "value": "3",
+                  "label": "IPv4/IPv6"
+                },
+                {
+                  "value": "1",
+                  "label": "IPv4"
+                },
+                {
+                  "value": "2",
+                  "label": "IPv6"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=IpProtocolType. New default \"3\" (IPv4/IPv6). Drives IPv4/IPv6/DS-Lite field visibility and validation."
+            },
+            {
+              "name": "ipmode",
+              "label": "Connection Mode",
+              "type": "radio",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "DHCP"
+                },
+                {
+                  "value": "1",
+                  "label": "Static"
+                },
+                {
+                  "value": "2",
+                  "label": "PPPoE"
+                }
+              ],
+              "required": false,
+              "notes": "Buttons are #B_ipmode0/1/2 setting hidden input name=ipmode. New default \"0\" (DHCP); existing link derives ipmode from cmode/ipDhcp/IpProtocolType/AddrMode. Clicking PPPoE sets mtu=1492; clicking DHCP sets mtu=1500 + dnsMode=1 + dnsv6Mode=1; clicking Static sets mtu=1500. Static route mode (lkmode=1 & ipmode=1) shows ipAddr/netMask/remoteIpAddr and forces AddrMode to 2 (Manual)."
+            },
+            {
+              "name": "napt",
+              "label": "Enabled NAT",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=napt, values 0/1. New-link default 0. UI label composed from arrLang LANG_ENABLED + \" NAT\". Forced 0 in Bridge mode and for applicationtype 2/4/5 (TR069/VOIP); forced 1 for Route with other service types. Visibility not hidden by JS."
+            },
+            {
+              "name": "vlan",
+              "label": "Enabled Vlan",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=vlan, values 0/1. New-link default 0. When 1, vid/vprio rows are shown/validated; when 0 they are hidden and vprio reset to 0."
+            },
+            {
+              "name": "vid",
+              "label": "Vlan ID",
+              "type": "text",
+              "default": "0",
+              "constraints": "maxlength=4; integer 0-4096 when vlan=1; must not be in reservedVlan list (starts with [0,4096] plus IDs from getASPdata/get_Reserve_Vlan)",
+              "required": false,
+              "notes": "Validated in WAN_PAGE_check_input only when vlan switch == \"1\": sji_checkdigitrange(vid,0,4096) must pass and check_vlan_reserved(vid) must be false; error text LANG_INVALID_VLAN_RANGE + reserved list. check_vlan_exist() is defined but its call is disabled via if (0)."
+            },
+            {
+              "name": "vprio",
+              "label": "802.1p",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "NONE"
+                },
+                {
+                  "value": "1",
+                  "label": "0"
+                },
+                {
+                  "value": "2",
+                  "label": "1"
+                },
+                {
+                  "value": "3",
+                  "label": "2"
+                },
+                {
+                  "value": "4",
+                  "label": "3"
+                },
+                {
+                  "value": "5",
+                  "label": "4"
+                },
+                {
+                  "value": "6",
+                  "label": "5"
+                },
+                {
+                  "value": "7",
+                  "label": "6"
+                },
+                {
+                  "value": "8",
+                  "label": "7"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=vprio. Displayed 802.1p priority labels are offset: value 0 = NONE, value 1..8 display 0..7. New-link default 0."
+            },
+            {
+              "name": "mtu",
+              "label": "MTU",
+              "type": "text",
+              "default": "1500",
+              "constraints": "maxlength=5; integer 650..system_mtu (from getASPdata/get_system_mtu uMTU) for DHCP/Static; integer 650..(system_mtu-8) for PPPoE",
+              "required": false,
+              "notes": "New-link default 1500; PPPoE option click sets 1492. Validated for all ipmode values; error strings say 650-1500 or 650-1492 but upper bound is JS variable system_mtu / system_mtu-8."
+            },
+            {
+              "name": "pppUsername",
+              "label": "Username",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=62; required 1-64 chars (sji_checkpppacc) when lkmode=1 and ipmode=2 (PPPoE)",
+              "required": false,
+              "notes": "Loaded for existing links from htmlDecode(decode64(tmp.encodePppUserName)). Before submit JS base64-encodes it into hidden encodePppUserName via encode64() and then clears pppUsername to \"\" (only encoded value is transmitted)."
+            },
+            {
+              "name": "pppPassword",
+              "label": "Password",
+              "type": "password",
+              "default": "",
+              "constraints": "maxlength=32; required 1-32 chars (sji_checkpppacc) when lkmode=1 and ipmode=2; all-'*' value allowed only for existing link (rejected when lkname=\"new\")",
+              "required": false,
+              "notes": "Before submit JS base64-encodes it into hidden encodePppPassword via encode64() and clears pppPassword to \"\" (only encoded value is transmitted). Existing link loading does not decode password into this field (set_obj_data_to_html(tmp) may fill it from response if present)."
+            },
+            {
+              "name": "pppServiceName",
+              "label": "Service-Name",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=32; 1-32 chars sji_checkpppacc if non-empty and lkmode=1 & ipmode=2",
+              "required": false,
+              "notes": "Visibility: shown when CF_WAN_PPPOE_HIDE_SERNAME == \"0\" (live custom_page value is \"0\"). If CF_WAN_PPPOE_SERNAME != \"-\", JS sets readonly=true (live value is \"-\", so editable)."
+            },
+            {
+              "name": "pppCtype",
+              "label": "PPP type",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Continuous"
+                },
+                {
+                  "value": "1",
+                  "label": "Connect on Demand"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=pppCtype. New-link default 0. Force-reset to 0 when lkmode=0 (Bridge). Shown when route + PPPoE."
+            },
+            {
+              "name": "ipAddr",
+              "label": "IP Address",
+              "type": "text",
+              "default": "0.0.0.0",
+              "constraints": "maxlength=15; valid IPv4 (sji_checkvip) when lkmode=1 & ipmode=1 & IpProtocolType!=2",
+              "required": false,
+              "notes": "Shown/validated only for Route + Static IPv4. New-link default from default_data is 0.0.0.0."
+            },
+            {
+              "name": "netMask",
+              "label": "Subnet Mask",
+              "type": "text",
+              "default": "0.0.0.0",
+              "constraints": "maxlength=15; valid netmask (sji_checkmask) when lkmode=1 & ipmode=1 & IpProtocolType!=2",
+              "required": false,
+              "notes": "Shown/validated only for Route + Static IPv4."
+            },
+            {
+              "name": "remoteIpAddr",
+              "label": "Default Gateway",
+              "type": "text",
+              "default": "0.0.0.0",
+              "constraints": "maxlength=15; valid IPv4 (sji_checkvip) when lkmode=1 & ipmode=1 & IpProtocolType!=2",
+              "required": false,
+              "notes": "Shown/validated only for Route + Static IPv4."
+            },
+            {
+              "name": "dnsMode",
+              "label": "Request DNS",
+              "type": "checkbox",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=dnsMode, values 0/1. New-link default 1. For Static route (ipmode=1) JS forces dnsMode=0 and shows v4dns1/v4dns2. DHCP option click sets dnsMode=1. v4dns1/v4dns2 are validated only when non-empty, route, ipmode 0/1 and dnsMode==0."
+            },
+            {
+              "name": "v4dns1",
+              "label": "Primary DNS",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=15; valid IPv4 (sji_checkvip) when non-empty, lkmode=1, ipmode 0 or 1, dnsMode==0",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "v4dns2",
+              "label": "Standby DNS",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=15; valid IPv4 (sji_checkvip) when non-empty, lkmode=1, ipmode 0 or 1, dnsMode==0",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "applicationtype",
+              "label": "ServiceMode",
+              "type": "select",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "TR069_INTERNET"
+                },
+                {
+                  "value": "1",
+                  "label": "INTERNET"
+                },
+                {
+                  "value": "2",
+                  "label": "TR069"
+                },
+                {
+                  "value": "3",
+                  "label": "Other"
+                },
+                {
+                  "value": "4",
+                  "label": "VOIP"
+                },
+                {
+                  "value": "5",
+                  "label": "TR069_VOIP"
+                },
+                {
+                  "value": "6",
+                  "label": "VOIP_INTERNET"
+                },
+                {
+                  "value": "7",
+                  "label": "TR069_VOIP_INTERNET"
+                },
+                {
+                  "value": "2052",
+                  "label": "IPTV"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=applicationtype; label concatenated from LANG_SERVICE+LANG_MODE = \"ServiceMode\". New-link default 1 (INTERNET). Option 2052 label is replaced with g_page_cstmfun.CF_WAN_CUSTOM_SERVICE (live \"IPTV\") and removed entirely if CF_WAN_CUSTOM_SERVICE empty or \"-\". page_custom removes .B_applicationtype options 4,5,6,7 when no_voip set (live page_attr=56627201 -> no_voip=1, so VOIP options hidden). Bridge mode disables options value 0 and 2 (indexes 0 and 2) via bridge_mode(); Route mode re-enables all via route_mode(). Applicationtype 2/4/5 forces napt=0, itfGroup=0 and hides #Binding_selection."
+            },
+            {
+              "name": "disableLanDhcp",
+              "label": "Disable LAN DHCP",
+              "type": "checkbox",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=disableLanDhcp, values 0/1. New-link default 1. Bridge option sets 1; Route option sets 0."
+            },
+            {
+              "name": "itfGroup",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Bitmask of bound LAN/WLAN ports (integer). Hidden input name=itfGroup. Populated by clicking .justhover divs inside #Binding_selection: each div has value=<bit index from getASPdata/get_wan_bind_list JSON key>; click adds/subtracts (1 << parseInt(value)) using toggleClass('td_select'). Ports shown only when getASPdata/new_ShowPortMapping has value \"1\" for the key mapped through getASPdata/sys_portmap. Existing link sets selected bits from tmp.itfGroup. check_port_binding_exist() rejects overlap with any other WAN (*_VID_*) link, reporting the conflicting port label; applicationtype 2/4/5 forces itfGroup to 0."
+            },
+            {
+              "name": "AddrMode",
+              "label": "Global Ipv6 mode",
+              "type": "select",
+              "default": "1",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Stateless"
+                },
+                {
+                  "value": "2",
+                  "label": "Manual"
+                },
+                {
+                  "value": "16",
+                  "label": "DHCP"
+                },
+                {
+                  "value": "32",
+                  "label": "Auto"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=AddrMode. New-link default 1 (Stateless). Static route (ipmode=1) hides all options except value 2 (Manual) and sets AddrMode=2; other modes show all options except value 2 and map 2/0 to 1. Clicking option value 16 sets hidden iana=1, otherwise iana=0. AddrMode==2 triggers Ipv6Addr/Ipv6PrefixLen validation."
+            },
+            {
+              "name": "iapd",
+              "label": "DHCP Enabled Prefix Proxy",
+              "type": "checkbox",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=iapd, values 0/1. Label built from \"DHCP \" + LANG_ENABLED + \" \" + LANG_PREFIX + \" \" + LANG_PROXY. New-link default 1. Shown only when lkmode=1 and IpProtocolType!=1 (IPv6 capable)."
+            },
+            {
+              "name": "dslite_enable",
+              "label": "DS-Lite Enabled",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=dslite_enable, values 0/1. Shown only when lkmode=1 and IpProtocolType==2 (IPv6-only route). When 1 shows dslite_aftr_mode; when mode=1 also shows dslite_aftr_hostname."
+            },
+            {
+              "name": "dslite_aftr_mode",
+              "label": "AFTR Address Mode",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "DHCPv6"
+                },
+                {
+                  "value": "1",
+                  "label": "Manual"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=dslite_aftr_mode. When dslite_enable=1 and value 1, dslite_aftr_hostname is shown and required/validated as unicast IPv6 with no dot."
+            },
+            {
+              "name": "dslite_aftr_hostname",
+              "label": "AFTR Address/Domain",
+              "type": "text",
+              "default": "::",
+              "constraints": "maxlength=64; non-empty unicast IPv6 with no '.' (isUnicastIpv6Address + indexOf('.')==-1) when lkmode=1, IPv6 capable, dslite_enable=1 and dslite_aftr_mode=1",
+              "required": false,
+              "notes": "New-link default from default_data is \"::\"."
+            },
+            {
+              "name": "Ipv6Addr",
+              "label": "IPv6 Address",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=39; required global IPv6 (isGlobalIpv6Address) when lkmode=1 & IpProtocolType!=1 & ipmode=1 & AddrMode=2",
+              "required": false,
+              "notes": "Shown when Route + Static + IPv6 capable. Error LANG_PLEASE_INPUT_IPV6_ADDRESS_OR_SELECT_DHCPV6_CLIENT_OR_CLICK_SLAAC when empty. New-link default empty."
+            },
+            {
+              "name": "Ipv6PrefixLen",
+              "label": "IPv6 Prefix Length",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=3; integer 1..128 (getDigit(val,1)) when Ipv6Addr is validated (manual static IPv6)",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "Ipv6Gateway",
+              "label": "IPv6 Default Gateway",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=39; if non-empty must be unicast IPv6 (isUnicastIpv6Address) when manual static IPv6",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "dnsv6Mode",
+              "label": "Request DNSv6",
+              "type": "checkbox",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=dnsv6Mode, values 0/1. New-link default 1. Visibility: shown when lkmode=1 & IpProtocolType!=1 & ipmode!=1. Logic sets 0 (and shows/validates Ipv6Dns1/2) when (ipmode=0 & dnsv6Mode=0) or ipmode=1; otherwise sets dnsv6Mode=1 and hides Ipv6Dns1/2. DHCP option click sets dnsv6Mode=1."
+            },
+            {
+              "name": "Ipv6Dns1",
+              "label": "Primary DNS",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=39; if non-empty, unicast IPv6 (isUnicastIpv6Address) when lkmode=1, IpProtocolType!=1, ipmode 0 or 1, dnsv6Mode==0",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "Ipv6Dns2",
+              "label": "Standby DNS",
+              "type": "text",
+              "default": "",
+              "constraints": "maxlength=39; if non-empty, unicast IPv6 (isUnicastIpv6Address) when lkmode=1, IpProtocolType!=1, ipmode 0 or 1, dnsv6Mode==0",
+              "required": false,
+              "notes": "New-link default empty."
+            },
+            {
+              "name": "cmode",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed before submit: lkmode=0 (Bridge) -> \"0\"; Route + ipmode=0 (DHCP) -> \"1\"; Route + ipmode=1 (Static) -> \"1\"; Route + ipmode=2 (PPPoE) -> \"2\". Also sent with delete form. Populated from initPageEth for existing link and used to derive lkmode/ipmode."
+            },
+            {
+              "name": "ipDhcp",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed before submit: Bridge -> \"0\"; Route + DHCP -> \"1\"; Route + Static -> \"0\"; Route + PPPoE -> \"0\". Populated from initPageEth."
+            },
+            {
+              "name": "encodePppUserName",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed before submit as encode64(pppUsername) using custom base64 table (A-Za-z0-9+/=); pppUsername input is then cleared. Existing link decodes this value to fill pppUsername."
+            },
+            {
+              "name": "encodePppPassword",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed before submit as encode64(pppPassword) using custom base64 table; pppPassword input is then cleared."
+            },
+            {
+              "name": "lst",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed: if lkname==\"new\" sets \"\"; otherwise sets selected dropdown option's text/link name via lkname.val(\"-name\") (e.g. \"1_TR069_INTERNET_R_VID_166\"). Sent with both save and delete actions to identify existing WAN link."
+            },
+            {
+              "name": "action",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed submit discriminator: \"sv\" when WAN_Config_Submit is clicked, \"rm\" when WAN_Config_Del is clicked. Initial value empty."
+            },
+            {
+              "name": "acnameflag",
+              "type": "hidden",
+              "default": "",
+              "notes": "No computation in this control JS; hidden input defined empty and may be filled from initPageEth response via set_obj_data_to_html."
+            },
+            {
+              "name": "iana",
+              "type": "hidden",
+              "default": "",
+              "notes": "JS-computed: clicking .B_AddrMode option sets \"1\" if AddrMode==16 (DHCP) else \"0\"; also may be populated from initPageEth (default_data has iana=0)."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Same form/endpoint as save; button #WAN_Config_Del has class submit_button btn-danger label LANG wan_del=\"Delete\"; its wrapper row #WAN_Config_Del_Table is hidden when lkname==\"new\" and shown for existing links. WAN_PAGE_check_input sees button id WAN_Config_Del, sets lst = selected option text (or \"\" for new), sets action=\"rm\" and returns true immediately with NO validation and NO confirmation dialog; the whole form is still serialized. On data == \"success\" success_refresh() removes #Network_WAN_Row/#NAT_Choose_row, re-runs WAN_MAIN() and clicks .B_lkname[value='new']; generic success MyAlert. Failure calls wrong_refresh(data) -> MyAlert(L(data)). Destructive: removes the WAN connection."
+        },
+        {
+          "id": "wan_save_nat",
+          "title": "Save NAT type (button NAT_Config_Submit)",
+          "action": "boaform/getASPdata/formNat",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "nat_type",
+              "label": "NAT",
+              "type": "radio",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "NAT1"
+                },
+                {
+                  "value": "2",
+                  "label": "NAT2"
+                },
+                {
+                  "value": "0",
+                  "label": "NAT4"
+                }
+              ],
+              "required": false,
+              "notes": "btn-group row (#B_nat_type0..2); hidden input name=nat_type, value is one of 1,2,0. Filled from GET init_NAT_Setting at load. Note option order/values: 1=NAT1, 2=NAT2, 0=NAT4."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id=NAT_Choose_form in card #NAT_Choose_row (title LANG_NAT_CONFIG=\"NAT Config\"). No check function; submit button #NAT_Config_Submit posts via generic ajaxForm_init (no custom success/fail callback): data==\"success\" -> MyAlert(LANG_SUBMIT_SUCCESS); otherwise alerts L(data) if translatable and logs otherwise. Card is removed and rebuilt by WAN_MAIN() after any WAN save/delete."
+        }
+      ],
+      "notes": "Page id net_wan (Admin_Sidebar + User_Sidebar, title LANG_WAN=\"WAN\"). Two cards: 'WAN Config' (#Network_WAN_Row, form Network_WAN_form) and 'NAT Config' (#NAT_Choose_row, form NAT_Choose_form). Page-level flow: document.ready runs Reserve_vlan_process(get_Reserve_Vlan), get_system_mtu(), then WAN_MAIN() which builds forms, calls Binding_selection_operate_init/hide_init, WAN_PAGE_LOGIC, NAT_Data_init, clicks .B_lkname first option (\"new\") to load default_data, and calls FMask_init. On load new default_data is applied then JS overrides lkmode=0, ipmode=0, AddrMode=1, dnsMode=1, IpProtocolType=3, disableLanDhcp=1, iapd=1 and clears binding selection. Existing WAN selection fills fields from WAN_DATA[option text]; sets lkmode from cmode>=1?1:0; derives ipmode: cmode==2 -> 2 (PPPoE), else if IpProtocolType==\"2\" && cmode==\"1\" && AddrMode in {16,1,32} -> 0, else if IpProtocolType==\"2\" && cmode==\"1\" -> 1, else if cmode!=0 && ipDhcp==0 && cmode==1 -> 1, else 0; restores itfGroup bit selections; fills pppUsername from htmlDecode(decode64(encodePppUserName)). Event handlers: #Network_WAN_Row click recomputes field visibility/values (napt, itfGroup, vid/vprio, PPP fields, static IP fields, DNS fields, IPv6/DS-Lite fields, AddrMode options, WAN_Config_Del visibility); .B_lkmode and .B_AddrMode clicks adjust related fields; ipmode buttons set mtu/dns defaults. Live custom_page values affect UI: CF_WAN_CUSTOM_SERVICE=IPTV (renames option 2052), CF_WAN_PPPOE_HIDE_SERNAME=0 (show service-name), CF_WAN_PPPOE_SERNAME=- (not readonly), page_attr=56627201 -> no_voip=1 removes applicationtype options 4-7 via global page_custom. Generic ajaxForm_init error behavior: data!='success' -> hide waiting, call fail cb, alert L(data) only if L(data)!=data. All POST forms need csrfMask."
+    },
+    {
+      "id": "net_lan",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Network_LAN_control.js",
+      "title": "LAN",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/init_dhcpmain_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous getASPdata() GET in IPv4 LAN page_refresh(); Page_data_obj_init fills uIp, uMask, uDhcpType, dhcpRangeStart, dhcpRangeEnd, ulTime, ipv4landnsmode, Ipv4Dns1, Ipv4Dns2, v4_dhcp_relay, uServerIp. Called on page load and after every IPv4 form success/failure refresh. Saves ori_lan_ip=obj.uIp. No sample in capture-files/live (related live get_lan_interface_info.txt shows lan_info=lan-ip=192.168.1.1&elan-Mac=...)."
+        },
+        {
+          "path": "boaform/getASPdata/showMACBaseTable",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous getASPdata() GET in reserve_mac_ip_page() page_refresh(); parsed with get_nest_data_obj(): newline key=value lines where each value is &-delimited key=value, keys contain origin_key_word \"list\" (e.g. listN=mac=...&ip=...) so table_generate renders columns MAC Address (mac) and IP Address (ip). Called on load and after add/delete reservation submits. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/IPv6_LAN_Page_init",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous getASPdata() GET in lan_ipv6_page(); parsed by get_nest_data_obj(): key=value lines with &-delimited nested values (fields lanIpv6addr, ipv6landnsmode, ext_if_list, ext_if_dns, Ipv6Dns1, Ipv6Dns2, ipv6lanprefixmode, ext_if_prefix, lanIpv6prefix, dhcpdenable, dhcpv6RangeStart, dhcpv6RangeEnd, Dltime, PFtime). ext_if_list nested map drives dynamic Interface options in both ext_if_dns and ext_if_prefix. Called on load and after IPv6 form success/failure refresh. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/IPv6_RA_Config_init",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous getASPdata() GET in ra_config_page() page_refresh(); Page_data_obj_init fills radvd_enable, AdvManagedFlagAct, AdvOtherConfigFlagAct, MaxRtrAdvIntervalAct, MinRtrAdvIntervalAct. Called on load and after RA form refresh. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Fetched synchronously by FMask_init() via OneForAll; returned CSRF token string is injected as hidden input csrfMask into every <form> except login_form. Called during page init and again after ajaxForm responses (also global setTimeout(FMask_init,1000) in language_support.js)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "lan_save_ipv4",
+          "title": "Save IPv4 LAN / DHCP server settings (button lan_v4_submit)",
+          "action": "boaform/getASPdata/formDhcpd",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "uIp",
+              "label": "IP Address",
+              "type": "text",
+              "constraints": "valid IPv4 via sji_checkvip (rejects 127.*, last octet must be 1-254; does not allow .0 host)",
+              "required": true,
+              "notes": "Populated from getASPdata/init_dhcpmain_page; ori_lan_ip saved on load. If submitted uIp differs from ori_lan_ip, JS schedules window.location=\"http://\"+new_ip after 5000 ms (auto_jump_timeout); timeout is cleared only by failure callback page_refresh_error, not on success."
+            },
+            {
+              "name": "uMask",
+              "label": "Subnet Mask",
+              "type": "text",
+              "constraints": "valid mask via sji_checkmask",
+              "required": true,
+              "notes": "Populated from init_dhcpmain_page."
+            },
+            {
+              "name": "uDhcpType",
+              "label": "Enable DHCP Server",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=uDhcpType, values 0/1 (set_obj_data_to_html coerces any nonzero payload to \"1\"). Logic: value 1 shows dhcpRangeStart, dhcpRangeEnd, ulTime, ipv4landnsmode, Ipv4Dns1, Ipv4Dns2 and sets v4_dhcp_relay=\"0\"; value 0 shows v4_dhcp_relay and uServerIp. Validation has an else-if branch for value \"2\" checking uServerIp (legacy/unreachable from UI)."
+            },
+            {
+              "name": "dhcpRangeStart",
+              "label": "Start IP Address",
+              "type": "text",
+              "constraints": "required when uDhcpType=1; valid IPv4 (sji_checkvip), same subnet as uIp/uMask (isSameSubNet), and != uIp",
+              "required": false,
+              "notes": "Shown via APG Logic relate when uDhcpType=1."
+            },
+            {
+              "name": "dhcpRangeEnd",
+              "label": "End IP Address",
+              "type": "text",
+              "constraints": "required when uDhcpType=1; valid IPv4, same subnet as uIp/uMask, must be >= dhcpRangeStart (sji_ipcmp<=0)",
+              "required": false,
+              "notes": "Shown when uDhcpType=1."
+            },
+            {
+              "name": "ulTime",
+              "label": "Lease Time",
+              "type": "select",
+              "options": [
+                {
+                  "value": "60",
+                  "label": "One Minute"
+                },
+                {
+                  "value": "3600",
+                  "label": "One Hour"
+                },
+                {
+                  "value": "86400",
+                  "label": "One Day"
+                },
+                {
+                  "value": "604800",
+                  "label": "One Week"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=ulTime populated from init_dhcpmain_page; label LANG_LEASE_TIME. Shown when uDhcpType=1."
+            },
+            {
+              "name": "ipv4landnsmode",
+              "label": "LAN DNS Mode",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "HGW Proxy"
+                },
+                {
+                  "value": "1",
+                  "label": "Static"
+                },
+                {
+                  "value": "2",
+                  "label": "From ISP"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=ipv4landnsmode. Logic: value 1 shows Ipv4Dns1 and Ipv4Dns2; value 1 requires both DNS IPv4 values valid. Shown when uDhcpType=1."
+            },
+            {
+              "name": "Ipv4Dns1",
+              "label": "Primary IP DNS",
+              "type": "text",
+              "constraints": "required valid IPv4 (sji_checkvip) when uDhcpType=1 and ipv4landnsmode=1",
+              "required": false,
+              "notes": "Shown when ipv4landnsmode=1."
+            },
+            {
+              "name": "Ipv4Dns2",
+              "label": "Secondary IP DNS",
+              "type": "text",
+              "constraints": "required valid IPv4 (sji_checkvip) when uDhcpType=1 and ipv4landnsmode=1",
+              "required": false,
+              "notes": "Shown when ipv4landnsmode=1."
+            },
+            {
+              "name": "v4_dhcp_relay",
+              "label": "Enable DHCP Server Relay",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=v4_dhcp_relay, values 0/1. Logic: shown when uDhcpType=0; value 1 shows uServerIp. When uDhcpType=1 JS sets v4_dhcp_relay.val(\"0\") and relate hides its row."
+            },
+            {
+              "name": "uServerIp",
+              "label": "DHCP Server IP",
+              "type": "text",
+              "constraints": "valid IPv4 (sji_checkvip) and != uIp in legacy uDhcpType==\"2\" validation branch; shown when v4_dhcp_relay=1",
+              "required": false,
+              "notes": "Shown via relate when v4_dhcp_relay=1 (APG relate for uDhcpType \"0\" shows v4_dhcp_relay and uServerIp rows; v4_dhcp_relay.relate hides uServerIp unless v4_dhcp_relay=1)."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id=lan_v4_form in card #lan_v4_row (title L(\"IPv4 LAN Configuration\") = \"IPv4 LAN Configuration\"); HTML source omits space between action quote and method attr but submits POST. Click on #lan_v4_submit runs IPv4_LAN_input_check(): validates uIp (sji_checkvip), uMask (sji_checkmask); if uDhcpType==1 validates dhcpRangeStart (valid IPv4, same subnet as uIp/uMask, != uIp), dhcpRangeEnd (valid IPv4, same subnet, sji_ipcmp(start,end)<=0), and if ipv4landnsmode==1 requires valid Ipv4Dns1 and Ipv4Dns2; else if uDhcpType==2 validates uServerIp valid and != uIp (branch likely dead because switch coerces to 0/1); then calls auto_jump_to_new_lan_ip(): if uIp != ori_lan_ip schedules redirect to http://<new_ip> after 5s. Success callback page_refresh() re-fetches init_dhcpmain_page, fills fields, sets ori_lan_ip to new uIp (does not clear redirect timeout), clicks #lan_v4_row to re-run relate Logic; failure callback page_refresh_error() clears auto_jump_timeout and refreshes fields. Generic ajaxForm_init alerts LANG_SUBMIT_SUCCESS on \"success\" or L(data) on failure. Note APG Logic relates: uDhcpType=1 shows dhcpRangeStart/End/ulTime/ipv4landnsmode/Ipv4Dns1/Ipv4Dns2 and sets v4_dhcp_relay=0; uDhcpType=0 shows v4_dhcp_relay/uServerIp; ipv4landnsmode=1 shows Ipv4Dns1/2; v4_dhcp_relay=1 shows uServerIp. Changing uIp changes management IP and disconnects session until redirected to new IP."
+        },
+        {
+          "id": "lan_save_ipv6",
+          "title": "Save IPv6 LAN / DHCPv6 settings (button lan_v6_submit)",
+          "action": "boaform/getASPdata/formDhcpServerV6",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "lanIpv6addr",
+              "label": "IPv6 Address",
+              "type": "text",
+              "constraints": "optional; if non-empty must be link-local IPv6 (isLinkLocalIpv6Address fe80::/10 per helper); on failure warning LANG_INVALID_LAN_IPV6_IP and field reset to \"fe80::1\"",
+              "required": false,
+              "notes": "Populated from getASPdata/IPv6_LAN_Page_init keyvalue lines."
+            },
+            {
+              "name": "ipv6landnsmode",
+              "label": "IPv6 LAN DNS Mode",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "HGW Proxy"
+                },
+                {
+                  "value": "1",
+                  "label": "WAN Connection"
+                },
+                {
+                  "value": "2",
+                  "label": "Static"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=ipv6landnsmode. Logic: 1 shows ext_if_dns; 2 shows Ipv6Dns1/Ipv6Dns2."
+            },
+            {
+              "name": "ext_if_dns",
+              "label": "Interface",
+              "type": "select",
+              "options": [],
+              "required": false,
+              "notes": "Dynamic options built by v6_wan_list() from getASPdata/IPv6_LAN_Page_init field ext_if_list (nested map from &-delimited value, e.g. option value=key i, label=v6_data.ext_if_list[i]); shown when ipv6landnsmode=1."
+            },
+            {
+              "name": "Ipv6Dns1",
+              "label": "Primary IPv6 DNS",
+              "type": "text",
+              "constraints": "Intended: required/unicast IPv6 when ipv6landnsmode=2. Actual JS bug: reads .lenght (undefined) so both .lenght==0 checks are false and .lenght!=0 checks are true; thus in mode 2 both Ipv6Dns1 and Ipv6Dns2 are always validated by isUnicastIpv6Address even if empty, warning on Ipv6Dns1 (the Dns2 warning also targets Ipv6Dns1 selector due to copy/paste bug).",
+              "required": false,
+              "notes": "Shown when ipv6landnsmode=2."
+            },
+            {
+              "name": "Ipv6Dns2",
+              "label": "Secondary IPv6 DNS",
+              "type": "text",
+              "constraints": "Same buggy validation as Ipv6Dns1: isUnicastIpv6Address tested on value (empty fails) whenever ipv6landnsmode=2; warning shown on input[name='Ipv6Dns1'].",
+              "required": false,
+              "notes": "Shown when ipv6landnsmode=2."
+            },
+            {
+              "name": "ipv6lanprefixmode",
+              "label": "LAN Prefix Delegation",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "WAN Delegated"
+                },
+                {
+                  "value": "1",
+                  "label": "Static"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=ipv6lanprefixmode. Logic: 0 shows ext_if_prefix; 1 shows lanIpv6prefix. Also affects lifetime rows: when dhcpdenable=1 and ipv6lanprefixmode=0, Dltime and PFtime rows are hidden (body(0)); when static prefix they are shown."
+            },
+            {
+              "name": "ext_if_prefix",
+              "label": "Interface",
+              "type": "select",
+              "options": [],
+              "required": false,
+              "notes": "Dynamic options from same v6_wan_list() (ext_if_list from IPv6_LAN_Page_init); shown when ipv6lanprefixmode=0."
+            },
+            {
+              "name": "lanIpv6prefix",
+              "label": "IPv6 Prefix : (2001::/64)",
+              "type": "text",
+              "constraints": "required when ipv6lanprefixmode=1; validateKeyV6Prefix(val) must return 1 (hex/':'/'/' only, exactly one '::', prefix length token 3..64) AND parsed suffix after '/' must be integer 48..64; errors LANG_INVALID_6RD_PREFIX_ADDRESS/LANG_INVALID_6RD_PREFIX_ERROR/LANG_INVALID_LAN_IPV6_PREVIX",
+              "required": false,
+              "notes": "Shown when ipv6lanprefixmode=1."
+            },
+            {
+              "name": "dhcpdenable",
+              "label": "DHCPv6 Mode",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=dhcpdenable, values 0/1. Logic: value 1 shows dhcpv6RangeStart, dhcpv6RangeEnd, Dltime, PFtime (but Dltime/PFtime rows hidden if ipv6lanprefixmode=0); 0 hides them."
+            },
+            {
+              "name": "dhcpv6RangeStart",
+              "label": "Start IP Address(IPv6)",
+              "type": "text",
+              "constraints": "maxlength=19; required non-empty when dhcpdenable=1; validated as isUnicastIpv6AddressForDHCPv6('0::' + val) (only rejects empty/ff*); empty resets field to \"0001:0001:0001:0001\"; must not be > End after rsArray.join(':') > reArray.join(':') string comparison",
+              "required": false,
+              "notes": "Default reset constants dhcpRangeStart_default_val=\"0001:0001:0001:0001\"."
+            },
+            {
+              "name": "dhcpv6RangeEnd",
+              "label": "End IP Address(IPv6)",
+              "type": "text",
+              "constraints": "maxlength=19; required non-empty when dhcpdenable=1; validated as isUnicastIpv6AddressForDHCPv6('0::' + val); empty resets field to \"0002:0002:0002:0002\"; range check via array join(':') lexicographic compare vs start",
+              "required": false,
+              "notes": "Default reset constant dhcpRangeEnd_default_val=\"0002:0002:0002:0002\"."
+            },
+            {
+              "name": "Dltime",
+              "label": "Valid Lifetime",
+              "type": "text",
+              "constraints": "digits only (sji_checkdigit2) when dhcpdenable=1; Preferred Lifetime (PFtime) must be <= Dltime",
+              "required": false,
+              "notes": "When dhcpdenable=1 and ipv6lanprefixmode=0, JS calls Dltime.body(0) hiding this row (value still submitted)."
+            },
+            {
+              "name": "PFtime",
+              "label": "Preferred Lifetime",
+              "type": "text",
+              "constraints": "digits only (sji_checkdigit2) when dhcpdenable=1; must be <= Dltime",
+              "required": false,
+              "notes": "When dhcpdenable=1 and ipv6lanprefixmode=0, JS calls PFtime.body(0) hiding this row (value still submitted)."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id=lan_v6_form in card #lan_v6_row (title IPv6 LAN Configuration); HTML action attr lacks space before method=\"POST\" but submits POST. Submit #lan_v6_submit validation IPv6_LAN_input_check(): lanIpv6addr optional but must be link-local else warning + reset to fe80::1; ipv6landnsmode==2 DNS checks (buggy .lenght as noted); ipv6lanprefixmode==1 prefix validateKeyV6Prefix and prefix length 48..64; dhcpdenable==1 range start/end nonempty and unicast-for-DHCPv6, Dltime/PFtime digits with PFtime<=Dltime, start<=end string-array comparison. Success/fail callbacks both call page_refresh() -> getASPdata IPv6_LAN_Page_init, set_obj_data_to_html, click #lan_v6_row to re-run relate Logic. Generic ajaxForm init alerts. APG Logic field relations: ipv6landnsmode 1 -> ext_if_dns, 2 -> Ipv6Dns1/2; ipv6lanprefixmode 1 -> lanIpv6prefix, 0 -> ext_if_prefix; dhcpdenable 1 -> dhcpv6RangeStart/End/Dltime/PFtime; when dhcpdenable=1 & ipv6lanprefixmode=0 hides Dltime/PFtime rows."
+        },
+        {
+          "id": "lan_add_dhcp_reserve",
+          "title": "Add DHCP MAC/IP reservation (dialog form lan_dhcp_reserve_add, submit f_reserve_dhcp_submit)",
+          "action": "boaform/getASPdata/formMacAddrBase",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "macAddr_Dhcp_a",
+              "label": "MAC",
+              "type": "text",
+              "constraints": "required; sji_checkmac2 regex ^([0-9a-fA-F]{2})(:[0-9a-fA-F]{2}){5}$ (colon-separated 6 octets)",
+              "required": true,
+              "notes": "Placeholder attribute 00:90:96:01:2A:3B."
+            },
+            {
+              "name": "ipAddr_Dhcp_a",
+              "label": "IP",
+              "type": "text",
+              "constraints": "required; checkHostIP(input,1): non-empty, valid dotted IPv4 (validateKey), not loopback/invalid, first octet 1-223, last octet 0-254",
+              "required": true,
+              "notes": "Placeholder attribute 192.168.1.2."
+            },
+            {
+              "name": "action",
+              "type": "hidden",
+              "default": "sv",
+              "notes": "Hardcoded hidden field value=\"sv\" in the add-flow form (distinguishes add from delete form which has no action field)."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened as layer flow via APG.new_flow id=reserve_dhcp_add_f, name \"Add Reserve IP Address List\", width 500, triggered by #dhcp_reserve_add button click. Inner form id=lan_dhcp_reserve_add, ajaxForm_set=1 success/fail callbacks page_refresh. FMask_init called each time flow opens (adds csrfMask). On response \"success\": page_refresh re-fetches showMACBaseTable, redraws table, closes layer (.layui-layer-close click); generic ajaxForm_init shows MyAlert Submit Success; failure also page_refresh + alert L(data). Note add flow uses same endpoint formMacAddrBase as delete."
+        },
+        {
+          "id": "lan_delete_dhcp_reserve",
+          "title": "Delete selected DHCP reservation (button dhcp_reserve_rm, destructive)",
+          "action": "boaform/getASPdata/formMacAddrBase",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "macAddr_Dhcp_d",
+              "type": "hidden",
+              "default": "",
+              "notes": "Populated by clicking a row in the reserve_mac_ip_tab table (table_mapping[0] from column mac); cleared when row deselected."
+            },
+            {
+              "name": "ipAddr_Dhcp_d",
+              "type": "hidden",
+              "default": "",
+              "notes": "Populated by clicking a row in the reserve_mac_ip_tab table (table_mapping[1] from column ip); cleared when row deselected."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Form id=lan_dhcp_reserve in card #reserve_mac_ip_row (title Reserve IP Address List); submit button #dhcp_reserve_rm label LANG_DELETE_SELECTED=\"Delete Selected\" class btn-danger. Button is a submit_button with no check function (D[2] omitted/undefined), so base_control_js_generate binds click to submit form directly with NO validation; if no table row selected both hidden fields are empty. JS submits only selected macAddr_Dhcp_d/ipAddr_Dhcp_d plus csrfMask (no action field in this form; server uses presence/endpoint semantics for delete). Success/fail callback page_refresh re-fetches showMACBaseTable and redraws table. Destructive: removes reservation entry. Also JS calls $(\"#reserve_lan_dhcp_submit\").hide() but no such element exists in generated page (legacy template leftover)."
+        },
+        {
+          "id": "lan_save_ra",
+          "title": "Save IPv6 RA / radvd configuration (button ra_config_submit)",
+          "action": "boaform/getASPdata/formRadvdSetup",
+          "method": "GET",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "radvd_enable",
+              "label": "RA Enable",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=radvd_enable, values 0/1. Filled from getASPdata/IPv6_RA_Config_init."
+            },
+            {
+              "name": "AdvManagedFlagAct",
+              "label": "Adv Managed Flag",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=AdvManagedFlagAct, values 0/1."
+            },
+            {
+              "name": "AdvOtherConfigFlagAct",
+              "label": "Adv OtherConfig Flag",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=AdvOtherConfigFlagAct, values 0/1."
+            },
+            {
+              "name": "MaxRtrAdvIntervalAct",
+              "label": "Max Rtr Adv Interval",
+              "type": "text",
+              "constraints": "required, digits only (checkDigit==1), integer 4..1800",
+              "required": true,
+              "notes": "Error LANG_INVALID_MAXRTRADVINTERVAL_IT_SHOULD_BE_THE_DECIMAL_NUMBER_0_9 / LANG_MAXRTRADVINTERVAL_MUST_BE_NO_LESS_THAN_4_SECONDS_AND_NO_GREATER_THAN_1800_SECONDS."
+            },
+            {
+              "name": "MinRtrAdvIntervalAct",
+              "label": "Min Rtr Adv Interval",
+              "type": "text",
+              "constraints": "required, digits only, integer >=3 and <= 0.75 * MaxRtrAdvIntervalAct (float comparison)",
+              "required": true,
+              "notes": "Error LANG_INVALID_MINRTRADVINTERVAL_IT_SHOULD_BE_THE_DECIMAL_NUMBER_0_9 / LANG_MINRTRADVINTERVAL_MUST_BE_NO_LESS_THAN_3_SECONDS_AND_NO_GREATER_THAN_0_75_MAXRTRADVINTERVAL."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id=ra_config_form in card #ra_config_page_row (title RA Configuration). IMPORTANT: form row definition is [\"form\",\"ra_config_form\",\"action=\\\"/boaform/getASPdata/formRadvdSetup\\\"\",\"1\"] with NO method attribute; jquery.form ajaxForm computes type from form method attr, falling back to jQuery ajaxSettings.type (GET), so jquery.form serializes all fields (including csrfMask) into the query string and sends GET /boaform/getASPdata/formRadvdSetup?... even though it mutates RA config; server may also accept POST. Submit #ra_config_submit check IPv6_LAN_RA_config_check(): MaxRtrAdvIntervalAct required digits 4..1800; MinRtrAdvIntervalAct required digits >=3 and <= 0.75*Max. Generic ajaxForm_init success/fail (no custom callbacks): success MyAlert Submit Success; failure MyAlert L(data). Init/fill from getASPdata/IPv6_RA_Config_init."
+        }
+      ],
+      "notes": "Page id net_lan (Admin_Sidebar + User_Sidebar, title LANG_LAN=\"LAN\"). document.ready calls lan_ipv4_page(), reserve_mac_ip_page(), lan_ipv6_page(), ra_config_page(), FMask_init(). Uses APG helper (Auto_Page_generate.js) with four cards/forms on one page. All forms get csrfMask via FMask_init; APG forms use standard ajaxForm_init success/fail semantics (data==\"success\" -> success cb + MyAlert(LANG_SUBMIT_SUCCESS); else fail cb + MyAlert(L(data)) if translatable). DHCP reservation table clicking rows toggles td_select and fills hidden macAddr_Dhcp_d/ipAddr_Dhcp_d; Add button opens layer flow. Legacy unused variables/functions: check_IP_Range() references undefined lan_IP_ST and is not called; var tar=#LAN_row_3 unused; #reserve_lan_dhcp_submit hide targets missing element."
+    },
+    {
+      "id": "net_mtu",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Network_MTU_control.js",
+      "title": "MTU",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/get_system_mtu",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous OneForAll GET on document.ready and again in set_mtu_success() after successful submit; Page_data_obj_init fills uMTU (e.g. uMTU=1500) and set_obj_data_to_html sets the #B_MTU text input. Same endpoint also called by WAN page. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Fetched synchronously by FMask_init() via OneForAll; returned CSRF token string is injected as hidden input csrfMask into every <form> except login_form. Called during page init and again after ajaxForm responses (also global setTimeout(FMask_init,1000) in language_support.js)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "mtu_set",
+          "title": "Set System Max MTU (button MTU_Submit)",
+          "action": "boaform/getASPdata/formMTU",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "uMTU",
+              "label": "System Max MTU (Max 9000)",
+              "type": "text",
+              "constraints": "maxlength=4; integer 650..9000 inclusive (sji_checkdigitrange); warning LANG_INVALID_MTU_VALUE_YOU_SHOULD_SET_A_VALUE_BETWEEN_650_9000",
+              "required": true,
+              "notes": "Input id=B_MTU; filled from get_system_mtu. Note maxlength=4 (max 9000 fits in 4 digits)."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id=MTU_form in card #Net_MTU_row (row title LANG_NET_MTU=\"MTU (Default 1500)\"); HTML form method=\"POST\" (uppercase) action /boaform/getASPdata/formMTU. Submit #MTU_Submit runs check_MTU() digit range 650..9000. Uses generic ajaxForm_init with custom success callback set_mtu_success (no fail callback): on \"success\" set_mtu_success() clicks .layui-layer-close2 (no-op if no layer open), re-fetches getASPdata/get_system_mtu and refreshes field; generic handler also shows MyAlert(LANG_SUBMIT_SUCCESS). On failure only generic alert if response matches a lang key else console.log. FMask handled by global timer/FMask_init after response. Affects maximum MTU allowed on WAN configs (system_mtu global)."
+        }
+      ],
+      "notes": "Page id net_mtu (Admin_Sidebar only, NOT in User_Sidebar; sidebar label LANG_MTU=\"MTU\"). Single card/row Net_MTU_row with form MTU_form. Network_MTU_control.js document.ready calls Net_MTU_init(), Auto_Page_generate(Net_MTU), then fetches get_system_mtu, set_obj_data_to_html, and global FMask_init timer injects csrfMask. set_mtu_success callback defined before NET_MTU_data variable declaration (var hoisting fine). No explicit FMask_init call in this control file; global language_support.js setTimeout(FMask_init,1000) and ajaxForm_init handle csrfMask."
+    },
+    {
+      "id": "net_bind",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Network_Binding_control.js",
+      "title": "Binding",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/initPagePBind",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous OneForAll GET on page init (stored global Page_data) and re-fetched after successful formVlanMapping submit. Format example embedded in JS test_data: \"0_mode=1\\n0_Binding=123/321;23/232\\n1_mode=0\\n2_mode=0\\n...\\n13_mode=0\\n\". Page_data_init() maps port index before '_' through port_index_mapping (0->#LAN1,1->#LAN2,2->#LAN3,3->#LAN4,4->#LAN5) and updates table columns Bind Mode ('Binding Port' for 0, 'VLAN Binding' for 1) and VLAN Binding list (next line's _Binding value) for mode 1. set_list_to_flow_Page(index) uses it to preselect dialog mode and prefill Frm_VLANna/b pairs. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/new_ShowPortMapping",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "OneForAll GET in Binding_table_init(); parsed by Page_data_obj_init into key -> \"0\"/\"1\". For every key NOT containing \"SSID\", appends a <tr id=key><td>key</td><td></td><td></td><td><i class=\"fa fa-wrench\"></i></td></tr> row to #binding_table; if value==\"0\" calls $(key).hide() (missing '#' selector bug, likely does not hide). Keys are LAN port labels (LAN1..LAN5). Global page_custom also removes rows #LAN1..#LAN5 based on no_lanN flags (live page_attr=56627201 shows LAN1/LAN2, removes LAN3-5 rows). No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/get_Reserve_Vlan",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Called indirectly during dialog form validation: pageCheckValue() -> new_check_vlan(vlan_a/vlan_b) in language_support.js performs OneForAll GET get_Reserve_Vlan, splits by comma and pushes tokens containing a digit into reservedVlan, then rejects VLAN IDs present in reservedVlan (which already contains 0,4096). Not called on page load unless user submits mode=1 form. No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Fetched synchronously by FMask_init() via OneForAll; returned CSRF token string is injected as hidden input csrfMask into every <form> except login_form. Called during page init and again after ajaxForm responses (also global setTimeout(FMask_init,1000) in language_support.js)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "binding_set_vlan_mapping",
+          "title": "Save per-port bind mode / VLAN mapping (dialog submit button binding_vlan)",
+          "action": "boaform/getASPdata/formVlanMapping",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "Frm_Mode",
+              "label": "Bind Mode",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "BindingPort"
+                },
+                {
+                  "value": "1",
+                  "label": "VLAN Binding"
+                }
+              ],
+              "required": false,
+              "notes": "Menu row built as [\"menu\",\"mode_choose\",\"arrLang[lang][\\\"LANG_BIND_MODE\\\"]\",\"Frm_Mode\",[[\"0\",\"arrLang[lang][\\\"LANG_BIND\\\"],arrLang[lang][\\\"LANG_PORT\\\"]\"],[\"1\",\"VLAN ,arrLang[lang][\\\"LANG_BIND\\\"]\"]]]. Label LANG_BIND_MODE=\"Bind Mode\". Option labels resolve via Key_data_process: value 0 = \"BindingPort\" (LANG_BIND+LANG_PORT concatenated without space), value 1 = \"VLAN Binding\". Clicking .mode_choose toggles show/hide of .input_tap VLAN input tables (shown only when value 1). When value 0 pageCheckValue returns true immediately; VLAN inputs remain in DOM (hidden) and are still serialized if they contain values."
+            },
+            {
+              "name": "if_index",
+              "type": "hidden",
+              "default": "",
+              "notes": "Generated by text_input_init() as <input type=hidden name=if_index value=INDEX> where INDEX is the port row mapped via regex /[A-Z]{3,4}[0-9]/ on the row's first cell text then port_index_mapping: LAN1->\"0\", LAN2->\"1\", LAN3->\"2\", LAN4->\"3\", LAN5->\"4\"."
+            },
+            {
+              "name": "Frm_VLAN0a",
+              "label": "LAN VLAN",
+              "type": "text",
+              "constraints": "optional pair with Frm_VLAN0b; if either provided both required (LANG_NET_VLAN_MAPPING_ERR_1); new_check_vlan requires integer 1..4095 not reserved; duplicate pair rejected (LANG_NET_VLAN_MAPPING_ERR_3)",
+              "required": false,
+              "notes": "Input name generated in loop i=0..3; displayed in table with header columns LAN VLAN / WAN VLAN; values prefilled from Page_data <port>_Binding string split ';' then '/' into pairs."
+            },
+            {
+              "name": "Frm_VLAN0b",
+              "label": "WAN VLAN",
+              "type": "text",
+              "constraints": "same as Frm_VLAN0a; must pair with it; integer 1..4095 non-reserved",
+              "required": false,
+              "notes": "Part of pair i=0."
+            },
+            {
+              "name": "Frm_VLAN1a",
+              "label": "LAN VLAN",
+              "type": "text",
+              "constraints": "same pair validation as Frm_VLAN0a",
+              "required": false,
+              "notes": "Loop i=1."
+            },
+            {
+              "name": "Frm_VLAN1b",
+              "label": "WAN VLAN",
+              "type": "text",
+              "constraints": "same pair validation as Frm_VLAN0a",
+              "required": false,
+              "notes": "Loop i=1."
+            },
+            {
+              "name": "Frm_VLAN2a",
+              "label": "LAN VLAN",
+              "type": "text",
+              "constraints": "same pair validation as Frm_VLAN0a",
+              "required": false,
+              "notes": "Loop i=2."
+            },
+            {
+              "name": "Frm_VLAN2b",
+              "label": "WAN VLAN",
+              "type": "text",
+              "constraints": "same pair validation as Frm_VLAN0a",
+              "required": false,
+              "notes": "Loop i=2."
+            },
+            {
+              "name": "Frm_VLAN3a",
+              "label": "LAN VLAN",
+              "type": "text",
+              "constraints": "same pair validation as Frm_VLAN0a",
+              "required": false,
+              "notes": "Loop i=3."
+            },
+            {
+              "name": "Frm_VLAN3b",
+              "label": "WAN VLAN",
+              "type": "text",
+              "constraints": "same pair validation as Frm_VLAN0a",
+              "required": false,
+              "notes": "Loop i=3."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id=binding_form generated inside layer dialog per LAN/WLAN port row when user clicks the wrench icon (.fa-wrench). Flow: click handler opens layer, resolves port index, text_input_init() builds just_this page with row [\"#flow_window\",0,2] and form action=\"/boaform/getASPdata/formVlanMapping\" method=\"post\" (form definition has no ajaxForm flag \"1\"; explicit binding below is used), Auto_Page_generate(just_this), FMask_init() (injects csrfMask), show_text_init() binds .mode_choose click to toggle .input_tap, set_list_to_flow_Page(index) preloads mode/VLAN pairs by clicking matching .mode_choose option and filling Frm_VLANna/b. Submit #binding_vlan check_Func pageCheckValue(): if Frm_Mode==0 returns true; else loops 4 pairs, skips both-empty, errors if one empty (LANG_NET_VLAN_MAPPING_ERR_1), validates each non-empty with new_check_vlan (digit, >0 <4096, not reserved via get_Reserve_Vlan) and rejects duplicate 'a/b' pairs (LANG_NET_VLAN_MAPPING_ERR_3). Explicit $('#binding_form').ajaxForm(function(data){ FMask_init(); if(data==\"success\"){ hide waiting; Page_data=OneForAll(\"getASPdata/initPagePBind\"); Page_data_init(); MyAlert(LANG_SUBMIT_SUCCESS); close layer; } else { hide waiting; MyAlert(data); console.log(data);} }). Note callback calls FMask_init BEFORE handling response (re-fetch csrf) and only refreshes Page_data/table cells, does not re-fetch new_ShowPortMapping; no destructive confirmation needed. Live UI only shows LAN1/LAN2 rows due page_attr bits."
+        }
+      ],
+      "notes": "Page id net_bind (Admin_Sidebar only, NOT in User_Sidebar; sidebar label LANG_BIND=\"Binding\"). Control manually appends #container HTML card title L(\"LANG_BIND_CONFIG\")=\"Bind Settings\" with table #binding_table columns Port (LANG_PORT), Bind Mode (LANG_BIND_MODE), VLAN Binding (VLAN + LANG_BIND), Edit (LANG_EDIT). Init calls initPagePBind then Binding_table_init (new_ShowPortMapping) then Page_data_init then flow_window_init; $(document.ready).ready wrapper still runs on DOM ready because jQuery.fn.ready ignores collection. Each row has wrench icon to open VLAN/bind dialog; no add/delete rows on this page. Global page_custom removes #binding_table rows and #Binding_selection port divs for no_lan1..5 flags based on custom_page page_attr bits (live page_attr=56627201: bits 24,25 set so only LAN1,LAN2 kept; LAN3-5 removed)."
+    },
+    {
+      "id": "net_dual",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Network_BandSteering_control.js",
+      "title": "Band Steering",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/initBandSteeringPage",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Synchronous OneForAll GET on document.ready; Page_data_obj_init fills BandSteeringEn, wifi_name, wifi_password, thresholdHighRssi, thresholdLowRssi then set_obj_data_to_html sets switches/inputs. Called only on page load (not re-fetched after submit). No sample in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Fetched synchronously by FMask_init() via OneForAll; returned CSRF token string is injected as hidden input csrfMask into every <form> except login_form. Called during page init and again after ajaxForm responses (also global setTimeout(FMask_init,1000) in language_support.js)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "band_steering_save",
+          "title": "Save Band Steering settings (button quick_guide_config_final_submit)",
+          "action": "boaform/getASPdata/formBandSteering",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "BandSteeringEn",
+              "label": "Band Steering",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=BandSteeringEn, values 0/1 (Page_switch_std=2), filled from initBandSteeringPage. Card header click handler #Band_Steering_row checks this hidden value: when ==\"0\" disables wifi_name, wifi_password, thresholdHighRssi, thresholdLowRssi; otherwise enables them. Handler runs once on load via $(\"#Band_Steering_row\").click() and on any click bubbling through card (e.g. toggling switch)."
+            },
+            {
+              "name": "wifi_name",
+              "label": "SSID",
+              "type": "text",
+              "constraints": "maxlength=32; required non-empty; forbidden chars / < > = & (LANG_ILLEGAL_CHARACTER)",
+              "required": true,
+              "notes": "Input id=B_ssid; initialized disabled if BandSteeringEn=0 at page load. check_Band_Steering() re-enables all four inputs before validation so disabled fields are included in serialization."
+            },
+            {
+              "name": "wifi_password",
+              "label": "Password",
+              "type": "password",
+              "constraints": "maxlength=64; required 8..63 characters and allowed chars per sji_checkWifiPsk (letters/digits and . : - _ space / @ ! ~ # $ % ^ * ( ) + ? \\ | { } [ ] ; ' \" , < > ` allowed; excludes & = etc.)",
+              "required": true,
+              "notes": "Input id=B_pskValue. Page tip LANG_PLDT_PASSWORD_RULE0 = \"The password must contain at least 8 characters.\" Even though maxlength=64, JS rejects >63 chars (WPA PSK max)."
+            },
+            {
+              "name": "thresholdHighRssi",
+              "label": "High rssi",
+              "type": "text",
+              "constraints": "maxlength=8; required integer -100..-1 (sji_checkNegativeNumberRange); error LANG_STRRSSITHRESHOLD",
+              "required": true,
+              "notes": "Input initially has disabled attribute in generated HTML; enabled/disabled by #Band_Steering_row click depending on BandSteeringEn; enabled before submit by check_Band_Steering."
+            },
+            {
+              "name": "thresholdLowRssi",
+              "label": "Low rssi",
+              "type": "text",
+              "constraints": "maxlength=8; required integer -100..-1 (sji_checkNegativeNumberRange); error LANG_STRRSSITHRESHOLD",
+              "required": true,
+              "notes": "Input initially disabled; same enable/disable behavior as thresholdHighRssi."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id=band_steering_form in card #Band_Steering_row (title \"Band Steering\"; page built via Auto_Page_generate). HTML action \"/boaform/getASPdata/formBandSteering\" method=\"post\". Submit #quick_guide_config_final_submit runs check_Band_Steering(): first sets disabled=false on wifi_name/wifi_password/thresholdHighRssi/thresholdLowRssi, then check_wlan() validates SSID nonempty and illegal chars / < > = &, password length 8-63 and sji_checkWifiPsk, both RSSI negative ranges -100..-1. Form has ajaxForm_set=1 so Auto_Page_generate's generic ajaxForm_init binds first, but document.ready later re-binds $(\"#band_steering_form\").ajaxForm(custom) replacing handler: on callback calls FMask_init(); if data==\"success\" only hides #waiting_animation (NO MyAlert, NO reload/refetch); else hides animation and swal(arrLang.LANG_ERROR=\"ERROR\", arrLang.LANG_CONFIG+\" \"+arrLang.LANG_ERROR=\"Config ERROR\", \"warning\") and console.log(data). No confirmation dialog. Live firmware custom_page has CF_WEB_BANDSTEERING_EN=0 -> global page_custom computes g_page_attr.no_bandsteering=1 and removes sidebar link a[js=\"Network_BandSteering_control.js\"] from both Admin and User sidebars, though control JS/endpoint still exist."
+        }
+      ],
+      "notes": "Page id net_dual (Admin_Sidebar + User_Sidebar, title \"Band Steering\"; sidebar lang key is 0 so literal text \"Band Steering\"). Control builds one page PW_Change_Page_init via Auto_Page_generate with row tips and form band_steering_form. Page init: document.ready calls PW_Change_Page_init(), OneForAll initBandSteeringPage, set_obj_data_to_html, FMask_init(), Global_Click_Monitoring(), triggers #Band_Steering_row.click() to apply disabled state, then binds custom ajaxForm handler. Note literal tip text contains typo \"You can modefied band steering to enable and wifi ssid/psk.\" (not from lang). Live custom_page hides menu entry due CF_WEB_BANDSTEERING_EN=0; page may only be reachable by direct script/hash invocation unless that flag enabled. Global page_custom also no_bandsteering removes sidebar link only."
+    }
+  ]
+}

@@ -1,0 +1,596 @@
+{
+  "group": "status",
+  "pages": [
+    {
+      "id": "stat_index",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "index_control.js",
+      "title": "Device Info",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/dev_basic_info",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by dev_basic_info() on document ready. Response is one line: basic_info=devId=...&devModel=...&hdVer=...&stVer=...&gpon_sn=...&web_uptime=...& (get_nest_data_obj parses outer key then inner amp_keyvalue). Sample: live-samples/dev_basic_info.txt (also status-samples/dev_basic_info.raw). Live sample: devId=000000-000000000000000000, devModel=XPON+1GE+1FE+WiFi, hdVer=V3.1, stVer=V3.0.00-240926, gpon_sn=GPON00112233, web_uptime=42 min."
+        },
+        {
+          "path": "boaform/getASPdata/dev_resource_info",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by dev_resource_info() on document ready. Response: dev_resource_info=cpUsage=11&memUsage=41& (nested amp_keyvalue). Sample: live-samples/dev_resource_info.txt (also status-samples/dev_resource_info.raw). Rendered with table_generate_progress as CPU Usage / Memory Usage progress bars."
+        },
+        {
+          "path": "boaform/getASPdata/Quick_Guide_init",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called via OneForAll('getASPdata/Quick_Guide_init',5,0,0,0) (synchronous $.get) by is_Guide_Page_ready() on every index page load, and again by Guide_Place_GO() when the Quick Guide button is clicked. Flat key=value lines parsed by Page_data_obj_init. Sample: status-samples/Quick_Guide_init.raw: pppUsername=<base64-pppoe-username> (base64, live value decodes to user@isp.example via decode64), pppPassword=******** (masked), wifi_name=HomeWiFi. is_Guide_Page_ready() returns 1 if pppUsername OR wifi_name is defined; on live both are defined so the Quick Guide button is shown."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap, not called from index_control.js: language_support.js custom_page_init() runs on every page load and sets g_page_cstmfun/g_page_attr. Sample: live-samples/custom_page.txt (also status-samples/custom_page.raw). Live values used by this page: CF_WEB_SHOW_UPTIME=0 (hides System Uptime column), CF_WEB_PPPOE_INFO=1, CF_WEB_PONMODE=1, page_attr=56627201 (0x03601001: 2.4G present, no 5G, no CATV, no MQTT, etc.)."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "GLOBAL helper bootstrap (language_support.js FMask_init()) plus explicitly called inside Guide_Place_GO() after the Quick Guide form is generated. Returns CSRF token string injected as hidden input name=csrfMask into every form except #login_form. No captured sample file."
+        }
+      ],
+      "actions": [
+        {
+          "id": "open_quick_guide",
+          "title": "Start Quick Guide",
+          "action": "boaform/getASPdata/Quick_Guide_init",
+          "method": "GET",
+          "fields": [],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "Button #Guick_Guide_Button (label = LANG_START + LANG_QUICK_GUIDE = 'Start Quick Guide') is appended by Guide_Button() only when is_Guide_Page_ready() is true (Quick_Guide_init contains pppUsername or wifi_name; true on live). Click calls Guide_Place_GO(): appends #content-wrapper2 overlay, hides #wrapper, does another synchronous GET boaform/getASPdata/Quick_Guide_init, builds the two-step PPPoE/WiFi Quick Guide panels via Auto_Page_generate, prefills fields, and calls FMask_init() (GET boaform/getASPdata/FMask). No router state changed by opening."
+        },
+        {
+          "id": "quick_guide_pppoe_step",
+          "title": "Quick Guide - PPPoE step (UI-only inputs + Next/Back buttons)",
+          "action": "",
+          "method": "CLIENT",
+          "fields": [
+            {
+              "name": "pppoe_username",
+              "label": "PPPoE Username",
+              "type": "text",
+              "default": "decode64(Page_data.pppUsername) when present in Quick_Guide_init (live: user@isp.example); empty otherwise",
+              "required": true,
+              "constraints": "input id=B_pppoe_username, maxlength=62; check_Quick_Guide1 requires non-empty and sji_checkpppacc(val,1,64): length 1-64, allowed chars A-Z a-z 0-9 . : - _ space / @ ! ~ # $ % ^ & * ( ) + = ? > <",
+              "notes": "UI-only input in #Guide_Place, OUTSIDE QUICK_GUIDE_FORM; its value is not posted directly but is base64-encoded into hidden encodePppUserName by check_Quick_Guide2()."
+            },
+            {
+              "name": "pppoe_password",
+              "label": "PPPoE Password",
+              "type": "password",
+              "default": "Page_data.pppPassword raw from Quick_Guide_init (live sample: '********'); empty otherwise",
+              "required": true,
+              "constraints": "input id=B_pppoe_password, maxlength=29; check_Quick_Guide1: non-empty and either all '*' characters OR sji_checkpppacc(val,1,30) (1-30 chars allowed set). All-stars is rejected only if an input[name='lkname'] exists with value 'new' (no such input on this page), so '********' passes.",
+              "notes": "UI-only input in #Guide_Place, OUTSIDE QUICK_GUIDE_FORM; not posted directly. Even untouched '********' is encoded into hidden encodePppPassword by check_Quick_Guide2() (encode64('********') = 'KioqKioqKio=')."
+            }
+          ],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "Client-side buttons created in #Guide_Place: (1) #pppoe_config_go_next: label is L('wan_submit')='Submit' when Page_data.wifi_name is undefined, else L('LANG_NEXT_STEP')='Next Step'. Its auto-bound submit handler is removed with off('click'); custom handler runs check_Quick_Guide1(); if wifi_name is undefined it programmatically clicks #wifi_config_final_submit (which POSTs the QUICK_GUIDE_FORM pppoe-only), otherwise it hides #Guide_Place and shows #next_is_wifi_config (WiFi step). (2) #pppoe_config_go_back label LANG_BACK='Back' (btn-secondary): removes overlay and shows #wrapper. Panels are #Guide_Place (step 1) and #next_is_wifi_config (step 2); if pppUsername is undefined in Quick_Guide_init, step 1 is hidden and step 2 is shown directly (pppoe_flag=0)."
+        },
+        {
+          "id": "quick_guide_form_submit",
+          "title": "Quick Guide - Save PPPoE + Wi-Fi config (Submit)",
+          "action": "boaform/getASPdata/form_Quick_Guide",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "wifi_name_2",
+              "label": "SSID",
+              "type": "text",
+              "default": "Page_data.wifi_name from Quick_Guide_init (live: HomeWiFi); empty if absent",
+              "required": true,
+              "constraints": "input id=B_ssid, maxlength=32. When Page_data.wifi_name is defined (live): non-empty; rejects any of / < > = &; length<=32 (maxlength attr). When wifi_name is undefined validation is skipped entirely.",
+              "notes": "Label key LANG_SSID. Prefilled with set_obj_data_to_html({wifi_name_2: Page_data.wifi_name})."
+            },
+            {
+              "name": "wifi_password",
+              "label": "Password",
+              "type": "password",
+              "default": "",
+              "required": true,
+              "constraints": "input id=B_pskValue, maxlength=64. When Page_data.wifi_name is defined (live): length 8-63 and sji_checkWifiPsk(val) (allowed: A-Z a-z 0-9 . : - _ space / @ ! ~ # $ % ^ * ( ) + ? \\ | { } [ ] ; ' \" , < > `; rejects e.g. & = and control chars). Not prefilled; blank by default.",
+              "notes": "Label key LANG_PASSWORD. Used as Wi-Fi PSK for the quick guide setup."
+            },
+            {
+              "name": "wifi_password2",
+              "label": "Confirm Password",
+              "type": "password",
+              "default": "",
+              "required": true,
+              "constraints": "input id=B_pskValue2, maxlength=64; must equal wifi_password when Page_data.wifi_name is defined (live).",
+              "notes": "Label key LANG_AFFIRM_PASSWORD_TITLE ('Confirm Password')."
+            },
+            {
+              "name": "wifi_name_5",
+              "label": "5G SSID (computed hidden)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Computed by check_Quick_Guide2(): set to wifi_name_2 value + '_5G' only when Page_data.wifi_name is defined (live, e.g. HomeWiFi_5G); stays '' when wifi_name_2 validation is skipped (wifi_name undefined).",
+              "notes": "Hidden input generated by [\"hidden\",\"wifi_name_5\",\"\"]."
+            },
+            {
+              "name": "encodePppUserName",
+              "label": "Base64-encoded PPPoE username (computed hidden)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Set by check_Quick_Guide2() to encode64(pppoe_username input value). encode64 uses standard Base64 alphabet A-Za-z0-9+/= (custom charAt implementation).",
+              "notes": "Hidden input generated by [\"hidden\",\"encodePppUserName\",\"\"]. Source value comes from the UI-only pppoe_username input outside the form (decoded from Quick_Guide_init pppUsername via decode64); if pppoe_username is empty, encode64('') returns ''."
+            },
+            {
+              "name": "encodePppPassword",
+              "label": "Base64-encoded PPPoE password (computed hidden)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "Set by check_Quick_Guide2() to encode64(pppoe_password input value).",
+              "notes": "Hidden input generated by [\"hidden\",\"encodePppPassword\",\"\"]. Source is the UI-only pppoe_password input outside the form; live prefilled value '********' would be encoded as 'KioqKioqKio=' if left untouched."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Only actual mutating action on the index page: saves Quick Guide PPPoE credentials and Wi-Fi SSID/PSK. Form generated as id=QUICK_GUIDE_FORM with ajaxForm plugin (ajaxForm_set='1', success callback after_guide_success, no fail callback); raw JS string omits the space between attributes: 'action=\"/boaform/getASPdata/form_Quick_Guide\"method=\"POST\"' (HTML parser still accepts method='POST'). Hidden csrfMask is appended by FMask_init() (form is not #login_form). Submit trigger: #wifi_config_final_submit (default label wan_submit='Submit', check fn check_Quick_Guide2) -> validates and posts; when Page_data.wifi_name is undefined, clicking #pppoe_config_go_next triggers the same #wifi_config_final_submit click after check_Quick_Guide1(). #wifi_config_go_back ('Back', btn-secondary) also has submit row/check_Quick_Guide2 but its click handler is unbound via off('click') and replaced with client-only panel navigation, so it never submits. Success response semantics: ajaxForm callback checks data == 'success' -> after_guide_success() (removes #content-wrapper2 overlay, shows #wrapper) and MyAlert(LANG_SUBMIT_SUCCESS); otherwise if L(data)!=data shows MyAlert(L(data)) else console.log(data); FMask_init() is called after every ajaxForm completion to refresh csrfMask. Changing Wi-Fi settings likely drops Wi-Fi clients; TIPS2 tells user to refresh page manually after submit. Confirmation dialogs: none; validation alerts via swal_check_warning."
+        },
+        {
+          "id": "quick_guide_wifi_back",
+          "title": "Quick Guide - Back buttons (client-side)",
+          "action": "",
+          "method": "CLIENT",
+          "fields": [],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "#wifi_config_go_back label LANG_BACK='Back' (btn-secondary). After off('click') rebinding: if pppoe_flag==1 (pppUsername was defined) it switches from #next_is_wifi_config back to #Guide_Place; if pppoe_flag==0 it closes overlay and shows #wrapper. #pppoe_config_go_back closes overlay and shows #wrapper. No HTTP request."
+        }
+      ],
+      "notes": "Page title/sidebar id from Sidebar_init.js: js index_control.js, key LANG_DEVICE_INFO='Device Info', id stat_index; present in both Admin_Sidebar (also used by subadmin page_priv=2) and User_Sidebar (page_priv=0). Control JS is loaded dynamically by global_control.js load_js_page(). document.ready on index calls dev_basic_info(), dev_resource_info(), then if is_Guide_Page_ready() calls Guide_Button(). dev_basic_info() builds horizontal? vertical table (direction 1) under LANG_DEVICE_BASIC_INFO='Device Basic Info' with columns LANG_DEVICE_MODEL='Device model'(devModel), LANG_DEVICE_SN='Device SN'(devId), LANG_HARDWARE_VERSION='Hardware Version'(hdVer), LANG_FIRMWARE_VERSION='Firmware Version'(stVer), LANG_SERIAL_NO='PON S/N'(gpon_sn); if !g_page_cstmfun.CF_WEB_SHOW_UPTIME || =='1' it appends LANG_WEB_UPTIME='System Uptime'(web_uptime) via separate table_time_obj, else uses 5-column table. Live custom_page CF_WEB_SHOW_UPTIME=0 => live renders 5 columns without uptime. Reference fw copy of js/index_control.js differs: it always appends LANG_DEVICE_TOTAL_MEMORY/totalMem instead of table_time_obj; live file (analyzed here) has no totalMem. custom_Page_init() is defined in this file but commented out in document.ready and CUSTOM__PAGE is not defined anywhere loaded, so no custom page request/UI. Quick Guide overlay: #content-wrapper2 inserted after #wrapper; #wrapper hidden; #CTF animated. Tips: LANG_QUICK_GUIDE_TIPS1='If you don't know the PPPoE account and password, please contact your local Internet service provider.' and LANG_QUICK_GUIDE_TIPS2='If you are accessing the page via Wi-Fi, please refresh the page manually after submit.' Labels: LANG_QUICK_GUIDE='Quick Guide', LANG_START='Start', LANG_NEXT_STEP='Next Step', LANG_BACK='Back', wan_submit='Submit'. No other buttons/forms on this page."
+    },
+    {
+      "id": "stat_wan",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Status_WAN_control.js",
+      "title": "WAN Info",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/listWanConfig",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by list_wan_v4() on ready (unconditional). Response nested keyvalue_lines: listWanv4[0]=servName=...&encaps=...&servType=...&protocol=...&ipAddr=...&vlanId=...&igmpEnbl=1&qosEnbl=0&strStatus=up&netmask=...&dns1=...&dns2=...&gateway=...&MacAddr=...&. get_nest_data_obj() parses; igmpEnbl 1->LANG_ENABLED 'Enabled', 0->LANG_DISABLED 'Disabled'. Renders two horizontal tables under LANG 'IPv4 WAN Info' and 'IPv4 Network Info': [IPv4 WAN Info: LANG_SRV_INTF, VLAN ID, LANG_PROTOCOL, IGMP, LANG_STATUS, LANG_IP_ADDRESS, LANG_SUBNET_MASK, LANG_MAC_ADDRESS] using servName,vlanId,protocol,igmpEnbl,strStatus,ipAddr,netmask,MacAddr; [IPv4 Network Info: LANG_SRV_INTF, LANG_DEFAULT_GATEWAY, LANG_DNS_FIRST, LANG_DNS_SECOND] using servName,gateway,dns1,dns2. Sample: live-samples/listWanConfig.txt (also status-samples/listWanConfig.raw); live row listWanv4[0] PPPoE up, ipAddr 203.0.113.10/32, vlanId 166, gateway 203.0.113.1, mac 00:11:22:33:44:66."
+        },
+        {
+          "path": "boaform/getASPdata/listWanConfigIpv6",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by list_wan_v6() on ready (unconditional). Nested keyvalue_lines: listWanv6[0]=servName=...&protocol=PPPoE&ipv6Addr=.../64&vlanId=166&igmpEnbl=1&strStatus=up&ipv6Prefix=.../64&ipv6Gateway=...&ipv6Dns1=...&ipv6Dns2=...&MacAddr=...&. igmpEnbl mapped 1->Enabled/0->Disabled (column header MLD). Two horizontal tables: [IPv6 WAN Info: LANG_SRV_INTF, VLAN ID, LANG_PROTOCOL, MLD, LANG_STATUS, LANG_IP_ADDRESS, LANG_PREFIX] using servName,vlanId,protocol,igmpEnbl,strStatus,ipv6Addr,ipv6Prefix; [IPv6 Network Info: LANG_SRV_INTF, LANG_DEFAULT_GATEWAY, LANG_DNS_FIRST, LANG_DNS_SECOND] using servName,ipv6Gateway,ipv6Dns1,ipv6Dns2. Sample: live-samples/listWanConfigIpv6.txt (also status-samples/listWanConfigIpv6.raw)."
+        },
+        {
+          "path": "boaform/getASPdata/get_pppoe_status",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by pppoe_info() on ready, guarded by `if (!g_page_cstmfun.CF_WEB_PPPOE_INFO || g_page_cstmfun.CF_WEB_PPPOE_INFO == '1')` (live custom_page CF_WEB_PPPOE_INFO=1 so called; CF_WEB_PPPOE_INFO=0 would skip). Renders only if response string is truthy. Nested keyvalue_lines: pppoe_info=name=nas0_0 (ppp0)&status=Connected (Session)&uptime=00:41:57&dev_mac=001122334455&ac_name=isp-ac-01&ac_mac=00005E000001&. JS maps L() over each inner value; unknown strings stay unchanged. Vertical table (direction 1) under LANG_PPPOE_INFO='PPPOE Info' with headers [LANG_WAN_INTERFACE, LANG_NET_CONNECT_STATE, LANG_UPTIME, LANG_MAC_ADDRESS, LANG_PPPOE_ACNAME, 'AC '+LANG_MAC_ADDRESS] and fields [name,status,uptime,dev_mac,ac_name,ac_mac], origin key pppoe_info. Sample: live-samples/get_pppoe_status.txt (also status-samples/get_pppoe_status.raw)."
+        },
+        {
+          "path": "boaform/getASPdata/new_asp_voip_e8c_get",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by voip_info() on ready. If response truthy, get_nest_data_obj() parses VoIPCfg[...] rows, applies L() to each row's status, and renders vertical table under LANG_VOIP_INFO='Voip Info' with headers [LANG_PORT_STATE, LANG_PHONE_NUMBER] and fields [status,phone_num], origin key VoIPCfg. Sample: status-samples/new_asp_voip_e8c_get.raw is EMPTY (0 bytes) on this live firmware, so voip card is not rendered (no live/ copy)."
+        },
+        {
+          "path": "boaform/getASPdata/get_tr096_status",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by tr069_info() on ready. Note endpoint spelling 'tr096' (zero, not tr069). Nested keyvalue_lines: tr069_info=tr069Inform=LANG_INFORM_SUCCESS&tr069Connect=LANG_TR069_NO_REQUEST&tr069Config=LANG_TR069_NO_SET&. JS maps L() over values. Vertical table under LANG_REMOTE_MANAGEMENT_INFO='Remote Manage Info' with headers [LANG_TR069_INFO_ADMIN, LANG_TR069_CONNECT_REQUEST_STATE, LANG_TR069_SERVICE_CONFIG_STATE] and fields [tr069Inform,tr069Connect,tr069Config], origin key tr069_info. Sample: live-samples/get_tr096_status.txt (also status-samples/get_tr096_status.raw)."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap (language_support.js custom_page_init()), not in control file. Needed for CF_WEB_PPPOE_INFO and CF_WEB_SHOW_UPTIME gating. Sample: live-samples/custom_page.txt (live CF_WEB_PPPOE_INFO=1)."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "GLOBAL helper bootstrap (language_support.js FMask_init()) run on every page load; no forms on this page. No captured sample file."
+        }
+      ],
+      "actions": [],
+      "notes": "Page title/sidebar: js Status_WAN_control.js, key LANG_WAN_CONNECTION_INFO='WAN Info', id stat_wan; in both Admin_Sidebar (admin + subadmin) and User_Sidebar. Read-only display page: no forms, buttons, click handlers, or POST actions. Ready order: list_wan_v4(); list_wan_v6(); pppoe_info(); voip_info(); tr069_info(). Live firmware JS (analyzed) contains ONLY these 5 functions/5 GETs. The reference fw tree copy firmware-tree/more/.../js/Status_WAN_control.js has extra functions not present in live: dhcp_info() -> GET boaform/getASPdata/get_dhcp_status guarded by CF_WEB_DHCP_INFO (table LANG_DHCP_INFO with [LANG_WAN_INTERFACE,LANG_UPTIME] fields [name,uptime], origin dhcp_info), tr369_info() -> GET boaform/getASPdata/Network_TR369_lamtp_init (JSON with data.local_agent_mtp_list[], displays index/localagent_mtp_mqtt_reference or stomp_reference/localagent_mtp_status); do not call those on live. Also note table IDs/anchors: wan_v4_info_row, wan_v4_network_row, wan_v6_info_row, wan_v6_network_row, pppoe_info_row, voip_info_row, tr069_info_row; card append divs wan_v4_info_t, wan_v4_network_t, wan_v6_info_t, wan_v6_network_t, pppoe_info_t, voip_info_t, tr069_info_t; table CSS ids listWanv4_table, listWanv6_table, pppoe_info_table, VoIPCfg_table, tr069_info_table. get_nest_data_obj ignores malformed lines; table_generate escapes & < >."
+    },
+    {
+      "id": "stat_pon",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Status_PON_control.js",
+      "title": "PON Info",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/ponGetStatus",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by pon_info() on ready (unconditional). Nested keyvalue_lines with outer key pon_info; fields include pon_mode, pon_connect_status, pon-fec-us-state, pon-fec-ds-state, epon-mac-address, tx-power, rx-power, temperature, voltage, bias-current, pon-alarm, bytes-sent, bytes-received, packets-sent, packets-received, unicast-packets-sent, unicast-packets-received, multicast-packets-sent, multicast-packets-received, broadcast-packets-sent, broadcast-packets-received, fec-errors, hec-errors, packets-dropped, pause-packets-sent, pause-packets-received, and on sample also epon-triple-churning; note hyphenated field names. JS maps L() over every inner value (e.g. LANG_RESISTERED_AUTHED -> 'Registered,Certificated', LANG_DISABLE -> 'Disabled'). Three vertical tables (direction 1) under cards LANG_NET_CONNECT_INFO='Connect information', LANG_LASER_DEVICE_INFO='Laser Device Info', LANG_LINK_PERFORMANCE_INFO='Link Performance Info': (1) headers ['PON MODE', LANG_NET_CONNECT_STATE, LANG_FEC_UPSTREAM_STATUS, LANG_FEC_DOWNSTREAM_STATUS] + fields [pon_mode,pon_connect_status,pon-fec-us-state,pon-fec-ds-state]; if obj.pon_info.pon_mode == 'EPON' dynamically appends header LANG_MESH_NEI_MAC and field epon-mac-address (live sample IS EPON, so 5 columns); (2) headers [LANG_TX_POWER,LANG_RX_POWER,LANG_TEMPERATURE,LANG_VOLTAGE,LANG_BIAS_CURRENT,LANG_EPON_ALARM_INFO], fields [tx-power,rx-power,temperature,voltage,bias-current,pon-alarm]; (3) 15 headers [LANG_TX_BYTE,LANG_RX_BYTE,LANG_TX_FRAME,LANG_RX_FRAME,LANG_TX_UNICAST_FRAME,LANG_RX_UNICAST_FRAME,LANG_TX_MULTICAST_FRAME,LANG_RX_MULTICAST_FRAME,LANG_TX_BROADCAST_FRAME,LANG_RX_BROADCAST_FRAME,LANG_RX_FEC_ERR_FRAME,LANG_RX_HEC_ERR_FRAME,LANG_TX_LOSE_FRAME,LANG_TX_PAUSE_STREAM_CONTROL_FRAME,LANG_RX_PAUSE_STREAM_CONTROL_FRAME], fields [bytes-sent,bytes-received,packets-sent,packets-received,unicast-packets-sent,unicast-packets-received,multicast-packets-sent,multicast-packets-received,broadcast-packets-sent,broadcast-packets-received,fec-errors,hec-errors,packets-dropped,pause-packets-sent,pause-packets-received]. Sample: live-samples/ponGetStatus.txt (also status-samples/ponGetStatus.raw); live has pon_mode=EPON, pon_connect_status=LANG_RESISTERED_AUTHED, epon-mac-address=00:11:22:33:44:55, tx-power=2.272452 dBm, rx-power=-24.814861 dBm, temperature=25.753906 °C, voltage=3.302800 V, bias-current=12.600000 mA, pon-alarm empty. Card rows/table anchors pon_info1_row/pon_info1_t (pon_info_table), pon_info2_row/pon_info2_t, pon_info3_row/pon_info3_t."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap (language_support.js custom_page_init()), not in control file. Live CF_WEB_PONMODE=1; control file does not itself check g_page_attr.no_pon. Sample: live-samples/custom_page.txt."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "GLOBAL helper bootstrap (language_support.js FMask_init()) run on every page load; no forms on this page. No captured sample file."
+        }
+      ],
+      "actions": [],
+      "notes": "Page title/sidebar: js Status_PON_control.js, key PON_INFO='PON Info', id stat_pon; in both Admin_Sidebar (admin + subadmin) and User_Sidebar. Read-only display page: no forms, buttons, click handlers, or POST actions. Live page_attr=56627201 has CF_WEB_PONMODE=1 so PON page appears in sidebar. table_generate escapes & < > in values; empty response still renders headers with blank values via check_undefined."
+    },
+    {
+      "id": "stat_user",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Status_Connected_User_control.js",
+      "title": "User Info",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/wlStatus_parm",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by wlan_intf() on ready only if !g_page_attr.no_wlan (live page_attr bit0=1 -> no_wlan=false, so called). Nested keyvalue_lines: wlan_info[0][0]=ssidname=HomeWiFi&wlan_ssid_attr=LANG_VISIBLE&encryptState=LANG_ENABLED&channel=5&BSSID=00:11:22:33:44:55&mode=2.4 GHz (B+G+N)&. JS loops i=0..1, j=0..4 over keys 'wlan_info[i][j]' and maps only encryptState and wlan_ssid_attr through L() (LANG_VISIBLE->Visible, LANG_ENABLED->Enabled). Horizontal table header [SSID-Name, SSID Hide, LANG_ENCRYPTION, LANG_CHANNEL, LANG_MODE, BSSID], contain [ssidname,wlan_ssid_attr,encryptState,channel,mode,BSSID], origin key wlan_info. Sample: live-samples/wlStatus_parm.txt (also status-samples/wlStatus_parm.raw); live has one row (2.4G only)."
+        },
+        {
+          "path": "boaform/getASPdata/wirelessClientList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by connected_wlan_cli() on ready only if !g_page_attr.no_wlan (live called). Nested keyvalue_lines with key wlan_cli[<mac>]=mac_addr=...&tx_pack=...&rx_pack=...&expired_time=...&rssi=...&ssidname=...&txrate=...&. Horizontal table header [LANG_MAC_ADDRESS, LANG_TX_PKT, LANG_RX_PKT, 'Send Rate (Mbps)', 'RSSI (dBm)', LANG_EXPIRED_TIME_SEC, 'SSID-Name'], contain [mac_addr,tx_pack,rx_pack,txrate,rssi,expired_time,ssidname], origin key wlan_cli. Sample: live-samples/wirelessClientList.txt (also status-samples/wirelessClientList.raw); live has 3 associated clients on HomeWiFi."
+        },
+        {
+          "path": "boaform/getASPdata/wirelessSendRecvInfo",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by wlan_tx_rx_pac() on ready only if !g_page_attr.no_wlan (live called). Nested keyvalue_lines: wlan0=intf=wlan0&Receive_Packets=...&Receive_Bytes=...&Receive_Errors=...&Receive_Dropped=...&Send_Packets=...&Send_Bytes=...&Send_Errors=...&Send_Dropped=...&. Horizontal table header [LANG_INTERFACE, 'Packets (Recv)', 'Bytes (Recv)', 'Errors (Recv)', 'Dropped (Recv)', 'Packets (Send)', 'Bytes (Send)', 'Errors (Send)', 'Dropped (Send)'], contain [intf,Receive_Packets,Receive_Bytes,Receive_Errors,Receive_Dropped,Send_Packets,Send_Bytes,Send_Errors,Send_Dropped], origin key wlan. Sample: live-samples/wirelessSendRecvInfo.txt (also status-samples/wirelessSendRecvInfo.raw)."
+        },
+        {
+          "path": "boaform/getASPdata/get_lan_interface_info",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by lan_intf() on ready (unconditional, after wlan blocks). Nested keyvalue_lines: lan_info=lan-ip=192.168.1.1&elan-Mac=00:11:22:33:44:55&. Horizontal table header [LANG_IP_ADDRESS, LANG_MAC_ADDRESS], contain [lan-ip,elan-Mac], origin key lan_info. Sample: live-samples/get_lan_interface_info.txt (also status-samples/get_lan_interface_info.raw)."
+        },
+        {
+          "path": "boaform/getASPdata/E8BPktStatsList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by lan_tx_rx_pac() on ready (unconditional). Nested keyvalue_lines keyed LAN1..LAN4: LAN1=intf=LAN1&lan_status=Down&lan_speed=-&rx_packets=...&rx_bytes=...&rx_errors=...&rx_dropped=...&tx_packets=...&tx_bytes=...&tx_errors=...&tx_dropped=...&. Horizontal table header [LANG_INTERFACE, LANG_STATUS, LANG_RATE, 'Packets (Recv)', 'Bytes (Recv)', 'Errors (Recv)', 'Dropped (Recv)', 'Packets (Send)', 'Bytes (Send)', 'Errors (Send)', 'Dropped (Send)'], contain [intf,lan_status,lan_speed,rx_packets,rx_bytes,rx_errors,rx_dropped,tx_packets,tx_bytes,tx_errors,tx_dropped], origin key LAN (note commented alternative PORT). Sample: live-samples/E8BPktStatsList.txt (also status-samples/E8BPktStatsList.raw)."
+        },
+        {
+          "path": "boaform/getASPdata/E8BDhcpClientList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by dhcp_cli() on ready (unconditional). Nested keyvalue_lines keyed dhcp_cli[0..n]: dhcp_cli[0]=devname=host1&macAddr=aa:bb:cc:dd:ee:01&ipAddr=192.168.1.4&liveTime=83874&. Horizontal table header [LANG_DEVICE_NAME, LANG_MAC_ADDRESS, LANG_IP_ADDRESS, LANG_LEASE_TIME], contain [devname,macAddr,ipAddr,liveTime], origin key dhcp_cli. Sample: live-samples/E8BDhcpClientList.txt (also status-samples/E8BDhcpClientList.raw); live has 5 DHCP clients."
+        },
+        {
+          "path": "boaform/getASPdata/get_ESM_Page_data",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called via OneForAll('getASPdata/get_ESM_Page_data',5,0,0,0) inside Mesh_List_init() ONLY when !g_page_attr.no_5G && !g_page_attr.no_wlan. Live page_attr=56627201 has bit1=0 => no_5G=true, so on live this is skipped; reference firmware also requires no_5G false to show EasyMesh. Flat key=value lines parsed by Page_data_obj_init(tmp_data,...). If tmp_data.role == '0' Mesh_List_init returns without rendering. Sample: status-samples/get_ESM_Page_data.raw (EMPTY, 0 bytes; no live/ copy)."
+        },
+        {
+          "path": "boaform/getASPdata/get_ESM_State_data",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "json",
+          "notes": "Called via OneForAll('getASPdata/get_ESM_State_data',5,0,0,0) inside Mesh_List_init() after get_ESM_Page_data, only when !no_5G && !no_wlan (skipped on live). Raw string is expected to be JSON; if last char is '#' it is stripped then $.parseJSON(). Expected object: {device_name, mac_address, station_info:[{station_mac,station_rssi,station_connected_band,station_downlink,station_uplink}], child_devices:[recursive same + child_rssi, child_band]}. If ESM_PM_DATA.device_name undefined logs 'ESM LIST EMPTY!' and returns. Band '2g' (case-insensitive) converted to '2.4G'; RSSI values processed by minus100(str) (returns '' for '-1', else Number(str)-100). Sample: status-samples/get_ESM_State_data.raw (EMPTY, 0 bytes; no live/ copy)."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap (language_support.js custom_page_init()), not in control file. Provides g_page_attr bits used for no_wlan/no_5G gating (live page_attr=56627201: no_wlan=false, no_5G=true, no_catv=true). Sample: live-samples/custom_page.txt."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "GLOBAL helper bootstrap (language_support.js FMask_init()) run on every page load; no forms on this page. No captured sample file."
+        }
+      ],
+      "actions": [
+        {
+          "id": "esm_refresh",
+          "title": "Refresh EasyMesh device details",
+          "action": "boaform/getASPdata/get_ESM_Page_data",
+          "method": "GET",
+          "fields": [],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "Button #ESM_Refresh (class 'btn btn-info btn-round', label arrLang['LANG_REFRESH']='Refresh') appears inside Mesh_List card (header LANG_WLAN_EASY_MESH_DEVICE_DETAILS) only when Mesh_List_init() rendered, i.e. !g_page_attr.no_5G && !g_page_attr.no_wlan and get_ESM_Page_data role != '0'. Click invokes Mesh_List_init() again: removes #Mesh_List_row, GET boaform/getASPdata/get_ESM_Page_data, checks role, then GET boaform/getASPdata/get_ESM_State_data and re-renders EasyMesh tree. On live device Mesh_List_init is skipped (no_5G=true), so button is not present. Read-only refresh; no state change."
+        }
+      ],
+      "notes": "Page title/sidebar: js Status_Connected_User_control.js, key LANG_USER_INFO='User Info', id stat_user; in both Admin_Sidebar (admin + subadmin) and User_Sidebar. Read-only display page (except Refresh button and client-side EasyMesh node-detail popup). Ready order: if !g_page_attr.no_wlan -> wlan_intf(); connected_wlan_cli(); wlan_tx_rx_pac(); then lan_intf(); lan_tx_rx_pac(); dhcp_cli(); then if !g_page_attr.no_5G && !g_page_attr.no_wlan -> Mesh_List_init(). Card row ids: wlan_intf_row/#wlan_intf_t, connected_wlan_cli_row/#connected_wlan_cli_t, wlan_tx_rx_row/#wlan_tx_rx_t, lan_intf_row/#lan_intf_t, lan_tx_rx_row/#lan_tx_rx_t, dhcp_cli_row/#dhcp_cli_t, Mesh_List_row/#Mesh_List_Place. EasyMesh tree: builds nested <ul><li class='justhover'> with id 'mac'<mac_address>, text '<device_name>(<station_info.length>)'; clicking any li opens a flow_table_generate popup id ESM_INFO_LIST titled LANG_WLAN_EASY_MESH_DEVICE_DETAILS (width 900px, hieght typo 1000px) with Node information table (LANG_NODE_INFO; columns MAC ADDRESS, DEVICE_NAME, 'RSSI(dBm)', BAND) showing mac_address, device_name, minus100(child_rssi) if defined, child_band if defined, and Station Info table (LANG_WLAN_EASY_MESH_STA_INFO; columns MAC ADDRESS, 'RSSI(dBm)', BAND, 'Downlink', 'Uplink') from station_info[] using station_mac, minus100(station_rssi), convertBandStr(station_connected_band), station_downlink, station_uplink; no HTTP on click. Note live JS file lacks dhcpv6_cli()/Dhcpv6ClientList that exists in reference fw copy (reference adds LANG_ACTIVE_DHCPV6_CLIENTS table with fields ipv6Addr,duid,liveTime origin dhcpv6_cli); do not call Dhcpv6ClientList on live. Live page_attr: no_wlan=false (2.4G present), no_5G=true so EasyMesh skipped."
+    },
+    {
+      "id": "stat_catv",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Status_CATV_control.js",
+      "title": "CATV Status",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/catvGetStatus",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by catv_status_page_init() on DOM ready (unconditional; no no_catv check in JS). Flat key=value lines parsed by Page_data_obj_init into obj: catv_enable=0, catv_rx_power=-, catv_tx_power=-. catv_enable mapped: '1'->L('LANG_ENABLE')='Enable', anything else->L('LANG_DISABLE')='Disable'. Renders via APG.new/APG.new_tbl card header 'CATV '+L('LANG_STATUS')='CATV Status', div #catv_info, horizontal table (direction '0') header [L('LANG_STATUS'), L('LANG_RX_POWER')+' (dBm)', L('LANG_TX_POWER')+' (dBuV)'], contain [catv_enable,catv_rx_power,catv_tx_power], origin {'catv_status': obj}, origin_key_word 'catv_status'. Sample: live-samples/catvGetStatus.txt (also status-samples/catvGetStatus.raw); live displays Disable, '-', '-'."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap (language_support.js custom_page_init()), not in control file. Live page_attr=56627201 bit4=0 => g_page_attr.no_catv=true, so proc_page_custom() removes sidebar link a[js='Status_CATV_control.js'] (and Network_CATV) on live, but the status control JS itself never checks g_page_attr.no_catv. Sample: live-samples/custom_page.txt."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "GLOBAL helper bootstrap (language_support.js FMask_init()) run on every page load; no forms on this page. No captured sample file."
+        }
+      ],
+      "actions": [],
+      "notes": "Page title/sidebar: js Status_CATV_control.js, key LANG_CATV_STATUS='CATV Status', id stat_catv; Admin_Sidebar only (admin + subadmin; not in User_Sidebar). Read-only display page: no forms, buttons, click handlers, or POST actions. Although hidden from live Admin sidebar by g_page_attr.no_catv (page_attr bit4=0), page JS is self-contained and calls catvGetStatus if loaded directly. Uses APG.new/APG.new_tbl helpers (Auto_Page_generate.js)."
+    },
+    {
+      "id": "stat_wlan",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Status_Wireless_Performance_control.js",
+      "title": "Wireless Performance",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/getWlanCliDetailInfo",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by initWlanCliListData() inside reflash_chart(). First call happens immediately at end of document.ready after sta_connect_status()/check_is_ch_load_OK()/range_slider.init(); then re-polled every 1000 ms via setTimeout recursion while page present (#STA_CON_STATUS_ROW exists) AND hidden input WP_STA_PM.go_or_stop.val() == 1 (initially set to '1' programmatically). Stops/clears timeout when #STA_CON_STATUS_ROW disappears. Response format: newline-separated records, each non-empty line amp_keyvalue (k=v&k=v...), one client per line; parsed manually in initWlanCliListData (not get_nest_data_obj). Fields used: mac, host, ip, online, download_rate, upload_rate, mcs_rx_rate, mcs_tx_rate, snr, rssi (plus any numeric/other keys become chart series candidates). Host/mac/ip are search-filtered (case-insensitive host/mac; ip substring) by input[name='search']. member_add/mcs_rate_init requires mcs_rx_rate and mcs_tx_rate on each record, splitting each on spaces and taking last token into mcs_rx/mcs_tx (TypeError if those keys absent). Table #sta_info_table columns ['MAC','Download','Upload','MCS Rx','MCS Tx','SNR','RSSI','Online'] from [mac,download_rate,upload_rate,mcs_rx_rate,mcs_tx_rate,snr,rssi,online]; charts plot per-MAC series for keys matching chart ids: download_rate, upload_rate, mcs_rx, mcs_tx, rssi, snr. Only first 7 MAC series charted. Sample: live-samples/getWlanCliDetailInfo.txt is EMPTY (0 bytes; also status-samples/getWlanCliDetailInfo.raw) on live, so no clients/rows are displayed but polling still repeats every 1 s."
+        },
+        {
+          "path": "boaform/getASPdata/getWlanChLoadInfo",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by initWlanChLoadData() during check_is_ch_load_OK() once at page init, and again every 1000 ms inside reflash_chart() ONLY if is_ch_load_OK==1 (set at init when at least one wlan entry has any of interence_time / DUT_Time / other_APs_Time / free_Time != 0). Response format: newline-separated outer key=value lines where value is amp_keyvalue (e.g. wlan0=interence_time=..&DUT_Time=..&other_APs_Time=..&free_Time=..), parsed with Page_data_obj_init then nest_obj_init per key. Note typo field name 'interence_time'; additional fields become chart series (wlan_symbol xkey, all other keys ykeys). If not ready, ch_load buttons/divs are hidden and getWlanChLoadInfo is not polled again. Sample: live-samples/getWlanChLoadInfo.txt is EMPTY (0 bytes; also status-samples/getWlanChLoadInfo.raw) on live => check_is_ch_load_OK returns 0, hides ch_load UI. Uses Morris.Line charts with #ch_load_<wlan_symbol> (ch_load_wlan0 labeled 'Ch Load(5G)' / Channel Load (5G), ch_load_wlan1 labeled 'Ch Load(2.4G)' / Channel Load (2.4G))."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "GLOBAL helper bootstrap (language_support.js custom_page_init()), not in control file. No conditional gating in this control file itself, but proc_page_custom() runs after each OneForAll GET and removes elements matching no_2_4G / no_5G / no_wlan / no_wlan_cli_mgm; live page_attr=56627201 has no_5G=true and no_wlan_cli_mgm=true (bit7=0), so sidebar link and some ch_load/5G elements can be removed. Sample: live-samples/custom_page.txt."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "GLOBAL helper bootstrap (language_support.js FMask_init()) run on every page load; no forms on this page. No captured sample file."
+        }
+      ],
+      "actions": [
+        {
+          "id": "wp_toggle_update",
+          "title": "Update switch (go_or_stop)",
+          "action": "",
+          "method": "CLIENT",
+          "fields": [
+            {
+              "name": "go_or_stop",
+              "label": "Update",
+              "type": "checkbox",
+              "default": "1 (JS calls WP_STA_PM.go_or_stop.val('1') on init, setting hidden input name=go_or_stop to '1'; checkbox id=go_or_stop starts unchecked visually)",
+              "constraints": "values '0' or '1' (Auto_Page_generate switch row with Page_switch_std=2 => std ['0','1']); hidden input updated on checkbox click by base_control_js_generate",
+              "notes": "Switch row ['switch','go_or_stop',arrLang[lang]['LANG_UPDATE'],'go_or_stop'] inside #STA_CON_STATUS_ROW with card title LANG_WRIELESS_PERFORMANCE='Wireless Performance Status'. Hidden input name=go_or_stop controls reflash_chart polling condition (loose == 1). Custom #go_or_stop click handler (data_import_derived): when WP_STA_PM.go_or_stop.val()=='1' it hides #data_proc, restores member/last_data/ch_load from wp_tmp_stop_data snapshot, clears #import_file value, calls range_slider.dynamic_wlan_range_set() (single 0-30s); else shows #data_proc, saves current data to wp_tmp_stop_data, calls range_slider.static_wlan_range_set() (double 0..max_time_of_record min_interval 2). No HTTP request itself."
+            }
+          ],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "Client-side toggle/controller; no HTTP POST. Toggling does not clear router state. Page init calls WP_STA_PM.go_or_stop.val('1') and reflash_chart keeps polling getWlanCliDetailInfo while hidden value == 1; navigating away removes #STA_CON_STATUS_ROW and stops timeout."
+        },
+        {
+          "id": "wp_import_data",
+          "title": "Import wireless performance data",
+          "action": "",
+          "method": "CLIENT",
+          "fields": [
+            {
+              "name": "import_file",
+              "label": "Choose file",
+              "type": "file",
+              "default": "",
+              "constraints": "Text/UTF-8 JSON file containing objects sta_member (map mac -> array of per-sample records), sta_last_data (array), ch_load_member (map), optional add_time_offset; missing any of sta_member/sta_last_data/ch_load_member triggers MyAlert(\"Can't parse data properly\")",
+              "notes": "Hidden input id=import_file name=import_file inside #data_proc div; #import_data button ('Import') triggers $('#import_file').click(); #import_file change handler reads via FileReader, JSON.parse, runs import_mcs_rate_init on sta_member values, replaces g_sta_data_set.member/last_data and g_ch_load.member (and add_time_offset if present), then updates range slider and redraws charts/table."
+            }
+          ],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "Client-side only (no HTTP). Button #import_data inside #data_proc (shown when update switch value is '0')."
+        },
+        {
+          "id": "wp_export_data",
+          "title": "Export wireless performance data",
+          "action": "",
+          "method": "CLIENT",
+          "fields": [],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "Button #derived_data ('Export') inside #data_proc; click builds JSON {sta_member: g_sta_data_set.member, sta_last_data: g_sta_data_set.last_data, add_time_offset: g_sta_data_set.add_time_offset, ch_load_member: g_ch_load.member} and downloads locally via _file_download(JSON.stringify(out_d),'wlan_data','info') as file wlan_data.info. No HTTP request."
+        },
+        {
+          "id": "wp_prefer_parm",
+          "title": "Chart parameter toggles (prefer_parm buttons + hidden *_c flags)",
+          "action": "",
+          "method": "CLIENT",
+          "fields": [
+            {
+              "name": "download_rate_c",
+              "label": "Download Rate chart enabled",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Toggled by .prefer_parm button value=download_rate; controls #sta_parm_chart_download_rate visibility."
+            },
+            {
+              "name": "upload_rate_c",
+              "label": "Upload Rate chart enabled",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Toggled by .prefer_parm button value=upload_rate; controls #sta_parm_chart_upload_rate."
+            },
+            {
+              "name": "mcs_rx_c",
+              "label": "MCS RX Rate chart enabled",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Toggled by .prefer_parm button value=mcs_rx; controls #sta_parm_chart_mcs_rx."
+            },
+            {
+              "name": "mcs_tx_c",
+              "label": "MCS TX Rate chart enabled",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Toggled by .prefer_parm button value=mcs_tx; controls #sta_parm_chart_mcs_tx."
+            },
+            {
+              "name": "rssi_c",
+              "label": "RSSI chart enabled",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Toggled by .prefer_parm button value=rssi; controls #sta_parm_chart_rssi."
+            },
+            {
+              "name": "snr_c",
+              "label": "SNR chart enabled",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Toggled by .prefer_parm button value=snr; controls #sta_parm_chart_snr."
+            },
+            {
+              "name": "ch_load_wlan0_c",
+              "label": "Channel Load (5G) chart enabled",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Toggled by .prefer_parm button value=ch_load_wlan0; controls #ch_load_wlan0."
+            },
+            {
+              "name": "ch_load_wlan1_c",
+              "label": "Channel Load (2.4G) chart enabled",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Toggled by .prefer_parm button value=ch_load_wlan1; controls #ch_load_wlan1."
+            }
+          ],
+          "needs_csrfMask": false,
+          "destructive": false,
+          "notes": "Client-side only. Eight buttons class 'prefer_parm' with values download_rate, upload_rate, mcs_rx, mcs_tx, rssi, snr, ch_load_wlan0, ch_load_wlan1 in #prefer_parm. Clicking toggles btn-primary/btn-light on the button, sets each matching hidden <value>_c input to 1 (btn-primary) or 0 (btn-light), then re-runs g_sta_data_set.show_chart(). check_windows_size(): if #prefer_parm width+20 > #STA_CON_STATUS_ROW width, hides #prefer_parm and sets all *_c hidden values to 1. ch_load buttons/divs are hidden when check_is_ch_load_OK() returns 0. Note proc_page_custom no_2_4G removes button[value='ch_load_wlan0']/#ch_load_wlan0/#ch_load_wlan0_w and no_5G removes value='ch_load_wlan1'/#ch_load_wlan1/#ch_load_wlan1_w; live no_5G=true so wlan1 elements removed, and live JS does NOT include reference's no_5G re-label fix (reference adds if(no_5G && !no_2_4G) relabel wlan0 to 2.4G)."
+        }
+      ],
+      "notes": "Page title/sidebar: js Status_Wireless_Performance_control.js, key LANG_WIRELESS_PERFORMANCE='Wireless Performance', id stat_wlan; Admin_Sidebar only (admin + subadmin; not in User_Sidebar). Read-only status/diagnostic display page (all buttons are client-side; only HTTP calls are the polling GETs). Live page_attr=56627201 has no_wlan_cli_mgm=true (bit7=0) and no_5G=true (bit1=0); proc_page_custom() removes sidebar links to this page and some 5G ch_load elements, but live control JS itself has no page_attr guard. Additional client-side controls: text input id=B_mac_filter name=mac_filter (label LANG_MAC_FILTER='Mac Filter', placeholder 'e.g: \"xx:xx||xx:xx\" '; no change handler; reflash loop parses filter.split('||') and includes MAC keys whose name contains any filter substring; when MAC list changes charts are reset/redrawn; empty filter matches all). IonRangeSlider #range_slider time window: init min0 max30 from30 from_min5 single prefix 'time range: ' postfix 's'; paused/static mode becomes double min0 max<last index> from0 to<max> min_interval2; limit_info_num() slices last N samples in live mode or index range in static mode. Chart library Morris.Line; charts: #sta_parm_chart_download_rate (Download Rate Kbps), upload_rate (Upload Rate Kbps), mcs_rx (MCS RX Rate Mbps), mcs_tx (MCS TX Rate Mbps), rssi (RSSI dBm), snr (SNR dB), #ch_load_wlan0 (Channel Load 5G), #ch_load_wlan1 (Channel Load 2.4G). On load: sta_connect_status() builds page and returns Page_map WP_STA_PM; WP_STA_PM.go_or_stop.val('1'); removes default handlers on .prefer_parm/#import_data/#derived_data; check_windows_size(); data_import_derived(); then is_ch_load_OK=check_is_ch_load_OK(); range_slider.init(); reflash_chart(). If #STA_CON_STATUS_ROW removed from DOM, reflash_chart clears timeout and stops. No destructive actions; no POST endpoints."
+    }
+  ]
+}

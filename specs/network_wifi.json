@@ -1,0 +1,3828 @@
+{
+  "group": "network WiFi",
+  "pages": [
+    {
+      "id": "net_2g",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Network_2.4G_control.js",
+      "title": "2.4G",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/wlanPageInit_2G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "OneForAll synchronous $.get at BS_PAGE_INIT (document ready and after basic_config_success_refresh). Response parsed by Page_data_obj_init (key=value per newline) and applied with set_obj_data_to_html to 2G basic form fields (wlanDisabled, band, mode, ssid, wlHide, wl_access, wl_wmm_func, chanwid, ctlband, chan, txpower, regdomain_demo, basicrates, operrates, etc.). No sample file in capture-files/live."
+        },
+        {
+          "path": "boaform/getASPdata/band_init_24G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in BS_PAGE_INIT band_init() and in MULTI_AP_PAGE_INIT wl_band_init() (3 times for AP1..AP3). Each line optionKey=optionLabel becomes [key,value] option for B_band, 2_4g_AP1_Band, 2_4g_AP2_Band, 2_4g_AP3_Band."
+        },
+        {
+          "path": "boaform/getASPdata/initWlWpa_data_2G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in SEC_PAGE_INIT. Each line is '<SSIDName>=<amp-separated nested fields>' e.g. index, security_method, use1x, auth_type, length0, format0, key0, wpaAuth, ciphersuite_t, ciphersuite_a, wpa2ciphersuite_t, wpa2ciphersuite_a, wpa3ciphersuite_a, pskFormat, pskValue, wepKeyLen, radiusIP, radiusPort, radiusPass. JS Page_data_obj_init splits by newline then nest_obj_init splits each value by '&'. Iterated to build SSID selector options [index, SSIDName]."
+        },
+        {
+          "path": "boaform/getASPdata/initSecurityMethod_24G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in SEC_PAGE_INIT security_method_init(): key=value lines become [key,label] options of security_method menu (e.g. 0=None,1=WEP,2=WPA,4=WPA2,6=WPA2 Mixed; runtime server decides; JS also recognizes 16/20 for WPA3)."
+        },
+        {
+          "path": "boaform/getASPdata/Multi_AP_Page_init_2G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in MULTI_AP_PAGE_INIT. Fields applied by set_obj_data_to_html: wl_disable1..3, wl_band1..3, wl_ssid1..3, TxRate1..3, wl_hide_ssid1..3, wl_access1..3. If g_page_cstmfun.CF_WLAN_SSID_VIRTUAL set (not '-'), AP3 UI and last SSID security option removed."
+        },
+        {
+          "path": "boaform/getASPdata/Wlan_Adv_Data_init_2G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in ADV_PAGE_INIT and again in ADV_CONFIG_after_success after successful formAdvanceSetup POST. Fields: fragThreshold, rtsThreshold, beaconInterval, txRate, preamble, protection, aggregation, shortGI0, dot11kEnabled, dot11vEnabled, dot11rEnabled."
+        },
+        {
+          "path": "boaform/getASPdata/WPS_Page_init_2G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in WPS_PAGE_INIT. Applied to raw WPS forms: disableWPS hidden input, localPin input (etc.). disableWPS controls visibility of Start PBC/PIN subforms; checkbox visual not synced."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Global helper FMask_init() (language_support.js) calls OneForAll('getASPdata/FMask'): synchronous GET returns raw CSRF token. Called on document load via setTimeout(FMask_init,1000), after inactivity (>230s) on body click, and after every ajaxForm callback. Injects hidden input name=csrfMask into every form except login_form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "basic_wlan_setup_24g",
+          "title": "2.4G WLAN Basic Setting",
+          "action": "boaform/getASPdata/formWlanSetup",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "wlanDisabled",
+              "label": "Disable WLAN Interface",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "notes": "Rendered as switch checkbox #B_wlanDisabled (no name) plus hidden input name=wlanDisabled; header row switch_std=2 maps checked='1', unchecked='0'. Value '1' hides/disables all other basic rows and hides the Security/Multi-AP/Advanced/WPS sections (#2G_SECURITY_CONFIG_ROW etc) via #2G_WLAN_BASIC_CONFIG_ROW click handler. Value filled from GET wlanPageInit_2G."
+            },
+            {
+              "name": "band",
+              "label": "Band",
+              "type": "select",
+              "options": [],
+              "required": false,
+              "notes": "Options are not hardcoded at runtime: band_init() calls OneForAll('getASPdata/band_init_24G') on every render and builds options as [responseKey, responseValue] from key=value lines. Commented-out fallback in source: 0=2.4 GHz (B), 1=2.4 GHz (G), 2=2.4 GHz (B+G), 7=2.4 GHz (N), 9=2.4 GHz (G+N), 10=2.4 GHz (B+G+N). Click handler also recognizes 127,135,137,138. Hidden input name=band. On change/init click: if band in 7,9,10,127,135,137,138 sets chanwid='1' (and adjusts ctlband from current chan); else chanwid='0'."
+            },
+            {
+              "name": "mode",
+              "label": "Mode",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "AP"
+                }
+              ],
+              "required": false,
+              "notes": "Hidden input name=mode. Only AP mode is offered (Client option commented out). If mode=='1' JS would lock chanwid/chan."
+            },
+            {
+              "name": "ssid",
+              "label": "SSID",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 32; non-empty; must not contain '/', '<', '>', '='",
+              "notes": "Visible input id B_ssid, name=ssid. Validated by CHECK_2G_BASIC (LANG_SSID_CANNOT_BE_EMPTY / LANG_ILLEGAL_CHARACTER)."
+            },
+            {
+              "name": "wlHide",
+              "label": "Cancel Broadcast",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #B_wlHide backed by hidden input wlHide ('0'/'1')."
+            },
+            {
+              "name": "wl_access",
+              "label": "Block Relay",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #B_wl_access backed by hidden input wl_access ('0'/'1')."
+            },
+            {
+              "name": "wl_wmm_func",
+              "label": "WMM",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #B_wl_wmm_func backed by hidden input wl_wmm_func ('0'/'1')."
+            },
+            {
+              "name": "chanwid",
+              "label": "Channel Width",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "20MHz"
+                },
+                {
+                  "value": "1",
+                  "label": "40MHz"
+                },
+                {
+                  "value": "2",
+                  "label": "20/40MHz"
+                }
+              ],
+              "notes": "Hidden input name=chanwid. Shown/enabled only when band is 7/9/10/127/135/137/138 and mode=='0'; clicking chanwid resets chan='0'."
+            },
+            {
+              "name": "ctlband",
+              "label": "Control Sideband",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Upper"
+                },
+                {
+                  "value": "1",
+                  "label": "Lower"
+                }
+              ],
+              "notes": "Hidden input name=ctlband. Shown/enabled only when chan!='0' && chanwid!='0' && mode=='0'; otherwise hidden+disabled via body(0,true). Clicking: if ctlband='0' and chan in 1-4 sets chan='5'; if ctlband='1' and chan in 10-13 sets chan='9'. Selecting chan 1-4 forces ctlband='1', chan 10-13 forces ctlband='0'."
+            },
+            {
+              "name": "chan",
+              "label": "Channel Number",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto (LANG_AUTO)"
+                },
+                {
+                  "value": "1",
+                  "label": "1"
+                },
+                {
+                  "value": "2",
+                  "label": "2"
+                },
+                {
+                  "value": "3",
+                  "label": "3"
+                },
+                {
+                  "value": "4",
+                  "label": "4"
+                },
+                {
+                  "value": "5",
+                  "label": "5"
+                },
+                {
+                  "value": "6",
+                  "label": "6"
+                },
+                {
+                  "value": "7",
+                  "label": "7"
+                },
+                {
+                  "value": "8",
+                  "label": "8"
+                },
+                {
+                  "value": "9",
+                  "label": "9"
+                },
+                {
+                  "value": "10",
+                  "label": "10"
+                },
+                {
+                  "value": "11",
+                  "label": "11"
+                },
+                {
+                  "value": "12",
+                  "label": "12"
+                },
+                {
+                  "value": "13",
+                  "label": "13"
+                },
+                {
+                  "value": "14",
+                  "label": "14"
+                }
+              ],
+              "notes": "Hidden input name=chan. Visibility filtered dynamically in #2G_WLAN_BASIC_CONFIG_ROW click handler: by regdomain_demo (1/2=>1-11;3/4=>1-13;5=>10-13;6=>1-14;7=>3-13;8/9/10=>1-14;11=>1-11;12/13=>1-13;14=>1-14;15=>1-13;16=>1-14;else 1-11), and for N bands + 40MHz (chanwid 1/2) adjusted for sideband ctlband (start+4 for Upper, end-4 for Lower, end capped 13; regdomain 5: Upper=>13 only, Lower=>10 only). Value 0 Auto always shown. Setting chanwid resets chan='0'; setting regdomain resets chan='0' and ctlband='0'."
+            },
+            {
+              "name": "txpower",
+              "label": "Radio Power (%)",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "100%"
+                },
+                {
+                  "value": "1",
+                  "label": "75%"
+                },
+                {
+                  "value": "2",
+                  "label": "50%"
+                },
+                {
+                  "value": "3",
+                  "label": "25%"
+                },
+                {
+                  "value": "4",
+                  "label": "15%"
+                }
+              ],
+              "notes": "Hidden input name=txpower."
+            },
+            {
+              "name": "regdomain_demo",
+              "label": "Regdomain",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "(1) FCC"
+                },
+                {
+                  "value": "2",
+                  "label": "(2) IC"
+                },
+                {
+                  "value": "3",
+                  "label": "(3) ETSI"
+                },
+                {
+                  "value": "4",
+                  "label": "(4) SPAIN"
+                },
+                {
+                  "value": "5",
+                  "label": "(5) FRANCE"
+                },
+                {
+                  "value": "6",
+                  "label": "(6) MKK"
+                },
+                {
+                  "value": "7",
+                  "label": "(7) ISREAL"
+                },
+                {
+                  "value": "9",
+                  "label": "(9) MKK2"
+                },
+                {
+                  "value": "10",
+                  "label": "(10) MKK3"
+                },
+                {
+                  "value": "12",
+                  "label": "(12) RUSSIAN"
+                },
+                {
+                  "value": "13",
+                  "label": "(13) CN"
+                },
+                {
+                  "value": "14",
+                  "label": "(14) Global"
+                },
+                {
+                  "value": "15",
+                  "label": "(15) World-wide"
+                }
+              ],
+              "notes": "Hidden input name=regdomain_demo. Changing resets chan='0' and ctlband='0'. Code also handles regdomain values 8,11,16 that are not in dropdown."
+            },
+            {
+              "name": "basicrates",
+              "label": "Basic rates (computed)",
+              "type": "hidden",
+              "default": "",
+              "notes": "COMPUTED in CHECK_2G_BASIC before submit when wlanDisabled!='1'. band_int=parseInt(band,10)+1. basicRate/operRate bitmask: bit0(1): basic|=0xf,oper|=0xf; bit1(2): oper|=0xff0, if !bit0 basic=WiFiTest?0x15f:0xf; bit2(4): oper|=0xff0, basic=WiFiTest?0x15f:0x1f0; bit3(8): if !(bit0|bit1) oper|=0xff0; if bit0|bit1 basic=0xf else if bit2 basic=0x1f0 else basic=0xf; if band&64||band&128: basic=0xf,oper|=0xff0; finally oper|=basic. Written to basicrates and operrates hidden inputs."
+            },
+            {
+              "name": "operrates",
+              "label": "Operational rates (computed)",
+              "type": "hidden",
+              "default": "",
+              "notes": "COMPUTED by CHECK_2G_BASIC alongside basicrates (see basicrates notes); operRate |= basicRate before writing."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Band selector: 0 for 2.4G, 1 for 5G. Hardcoded in hidden field."
+            },
+            {
+              "name": "Band2G5GSupport",
+              "label": "Band 2G/5G support",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded 1 on 2.4G page, 2 on 5G page."
+            },
+            {
+              "name": "WiFiTest",
+              "label": "WiFiTest flag",
+              "type": "hidden",
+              "default": "",
+              "notes": "Hardcoded empty string; read by CHECK_2G_BASIC to alter basicRate when non-empty (e.g. 0x15f for G/N)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id 2G_WLAN_BASIC_CONFIG_FORM rendered via Auto_Page_generate (action attribute in source omits space before method: action=\"/boaform/getASPdata/formWlanSetup\"method=\"POST\"); header row switch_std=2 so all switches submit '0'/'1'. Submit button id 2G_BASIC_SUBMIT (label default LANG wan_submit='Submit') is placed just outside </form> by Table_Build_init but click handler submits the form by id after CHECK_2G_BASIC passes. Validation CHECK_2G_BASIC: ssid non-empty and no / < > =; computes basicrates/operrates when wlanDisabled!='1'. ajaxForm success cb basic_config_success_refresh(): re-runs BS_PAGE_INIT, SEC_PAGE_INIT, MULTI_AP_PAGE_INIT, ADV_PAGE_INIT, WPS_PAGE_INIT (re-issuing all init GETs), rebinds Cipher_suite_Click_init/Global_Click_Monitoring, clicks first SSID and section headers, calls FMask_init(). Response token 'success' -> hide wait + MyAlert(LANG_SUBMIT_SUCCESS); other -> MyAlert(L(data)) or console.log(data)."
+        },
+        {
+          "id": "security_wlan_24g",
+          "title": "2.4G WLAN Security",
+          "action": "boaform/getASPdata/formWlEncrypt",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "wpaSSID",
+              "label": "SSID Name",
+              "type": "select",
+              "options": [],
+              "notes": "Menu row id B_wpaSSID, hidden input name=wpaSSID. Options built by ssid_name_select_init() from GET initWlWpa_data_2G/_5G: for each response line key (SSID name) and nested field index, option [index, SSIDName]. Clicking an SSID loads the corresponding nested record into the form via set_obj_data_to_html and sets cipher hidden fields for method 6 (WPA2 Mixed) or 16/20 (WPA3)."
+            },
+            {
+              "name": "security_method",
+              "label": "Encryption",
+              "type": "select",
+              "options": [],
+              "notes": "Options populated dynamically from GET initSecurityMethod_24G: key=value lines become [key,label]. Commented-out fallback in source: 0=None, 1=WEP, 2=WPA, 4=WPA2, 6=WPA2 Mixed. JS click logic additionally recognizes 16 and 20 as WPA3 modes (16/20 branch: hides wpaAuth, shows WPA3 cipher AES, forces wpa3ciphersuite_a=1, wpaAuth=2, pskFormat=0, shows pskValue). Hidden input name=security_method. Selection drives visibility of WEP/WPA/RADIUS/PSK fields and cipher suite UI: 0 None (use1x + optional RADIUS), 1 WEP (use1x, auth_type,length0,format0,key0; if use1x=1 then auth_type hidden/disabled, wepKeyLen+RADIUS shown, length0/format0/key0 hidden+disabled), 2 WPA (wpaAuth, WPA cipher UI; ciphersuite_a disabled=0, ciphersuite_t=1), 4 WPA2 (wpaAuth, WPA2 cipher UI; wpa2ciphersuite_t disabled=0, wpa2ciphersuite_a=1), 6 WPA2 Mixed (wpaAuth, both WPA and WPA2 cipher UI enabled), 16/20 WPA3 (wpaAuth hidden/forced 2, WPA3 cipher UI shown wpa3ciphersuite_a=1, pskFormat hidden/forced 0, pskValue shown)."
+            },
+            {
+              "name": "use1x",
+              "label": "802.1x Authentication",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #B_use1x backed by hidden input use1x ('0'/'1')."
+            },
+            {
+              "name": "auth_type",
+              "label": "Authentication",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Open System"
+                },
+                {
+                  "value": "1",
+                  "label": "Shared Key"
+                },
+                {
+                  "value": "2",
+                  "label": "Auto"
+                }
+              ],
+              "notes": "Hidden input name=auth_type. Shown for security_method 1 (WEP); hidden+disabled when use1x=1."
+            },
+            {
+              "name": "length0",
+              "label": "Key Length",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": " 64-bit"
+                },
+                {
+                  "value": "2",
+                  "label": "128-bit"
+                }
+              ],
+              "notes": "Hidden input name=length0. Shown for WEP use1x=0. Changing rewrites format0 option labels (ASCII/Hex 5/10 vs 13/26 chars) and sets key0 maxlength."
+            },
+            {
+              "name": "format0",
+              "label": "Key Format",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "ASCII (5 characters)"
+                },
+                {
+                  "value": "2",
+                  "label": "Hex (10 characters)"
+                }
+              ],
+              "notes": "Hidden input name=format0. Option labels dynamically changed to 'ASCII (13 characters)' / 'Hex (26 characters)' when length0=2. Sets key0 maxlength: length0=1,format0=1=>5; length0=1,format0=2=>10; length0=2,format0=1=>13; length0=2,format0=2=>26."
+            },
+            {
+              "name": "key0",
+              "label": "Encryption Key",
+              "type": "text",
+              "constraints": "When use1x=0 and security_method=1, length must equal current key0 maxlength (5/10/13/26 depending on length0/format0).",
+              "notes": "Input id B_key0, name=key0. No maxlength in row definition (HTML renders maxlength='undefined'); JS sets prop maxlength dynamically when WEP fields initialize. Validation error LANG_INVALID_LENGTH_OF_KEY_VALUE."
+            },
+            {
+              "name": "wpaAuth",
+              "label": "Authentication Mode",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Enterprise (RADIUS)"
+                },
+                {
+                  "value": "2",
+                  "label": "Personal (Pre-Shared Key)"
+                }
+              ],
+              "notes": "Hidden input name=wpaAuth. Shown for methods 2,4,6. When 1 shows radiusIP/radiusPort/radiusPass; when 2 shows pskFormat/pskValue. For methods 16/20 row hidden and value forced '2'."
+            },
+            {
+              "name": "ciphersuite_t",
+              "label": "WPA Cipher Suite TKIP",
+              "type": "hidden",
+              "default": "",
+              "notes": "Controlled by custom clickable div .WPA_mode .justhover[value='ciphersuite_t'] (text TKIP); click toggles class td_select and sets hidden value '1'/'0'. JS pseudo-val init: for security_method 2 (WPA) sets ciphersuite_t='1', disables ciphersuite_a and sets it '0'; method 6 (WPA2 Mixed) enables and keeps value."
+            },
+            {
+              "name": "ciphersuite_a",
+              "label": "WPA Cipher Suite AES",
+              "type": "hidden",
+              "default": "",
+              "notes": "Custom clickable div .WPA_mode .justhover[value='ciphersuite_a'] (text AES) sets hidden '1'/'0'. Disabled and forced '0' for security_method 2 (WPA); for method 6 required to be 1 unless ciphersuite_t=1 (validation LANG_WPA_CIPHER_SUITE_CAN_NOT_BE_EMPTY)."
+            },
+            {
+              "name": "wpa2ciphersuite_t",
+              "label": "WPA2 Cipher Suite TKIP",
+              "type": "hidden",
+              "default": "",
+              "notes": "Custom clickable div .WPA2_mode .justhover[value='wpa2ciphersuite_t'] (text TKIP) sets hidden '1'/'0'. For security_method 4 (WPA2) disabled and forced '0'; method 6 enabled; validation requires wpa2ciphersuite_a=1 or wpa2ciphersuite_t=1 (LANG_WPA2_CIPHER_SUITE_CAN_NOT_BE_EMPTY)."
+            },
+            {
+              "name": "wpa2ciphersuite_a",
+              "label": "WPA2 Cipher Suite AES",
+              "type": "hidden",
+              "default": "",
+              "notes": "Custom clickable div .WPA2_mode .justhover[value='wpa2ciphersuite_a'] (text AES) sets hidden '1'/'0'. For security_method 4 forced '1'. QUIRK: validation for security_method 16/20 (WPA3) checks wpa2ciphersuite_a=='1' (not wpa3ciphersuite_a), warning selector .WPA3_mode."
+            },
+            {
+              "name": "wpa3ciphersuite_a",
+              "label": "WPA3 Cipher Suite AES",
+              "type": "hidden",
+              "default": "",
+              "notes": "Custom clickable div .WPA3_mode .justhover[value='wpa3ciphersuite_a'] (text AES) sets hidden '1'/'0'. For security_method 16/20 forced '1' when selecting method or SSID."
+            },
+            {
+              "name": "pskFormat",
+              "label": "Pre-Shared Key Format",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Passphrase"
+                },
+                {
+                  "value": "1",
+                  "label": "HEX (64 characters)"
+                }
+              ],
+              "notes": "Hidden input name=pskFormat. Shown for wpaAuth=2 with methods 2/4/6; hidden/forced '0' for methods 16/20."
+            },
+            {
+              "name": "pskValue",
+              "label": "Pre-Shared Key",
+              "type": "password",
+              "constraints": "pskFormat=0: 8-63 chars and must pass sji_checkWifiPsk (letters, digits and . : - _ space / @ ! ~ # $ % ^ * ( ) + ? \\ | { } [ ] ; ' \" , < > ` allowed; rejects & = etc.). pskFormat=1: exactly 64 hex characters (length==64 only checked).",
+              "notes": "Input id B_pskValue, name=pskValue, maxlength 64; also label 'Pre-Shared Key'. Validated when method not 0/1 and wpaAuth=2."
+            },
+            {
+              "name": "wepKeyLen",
+              "label": "Key Length (WEP 802.1x)",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "64-bit"
+                },
+                {
+                  "value": "2",
+                  "label": "128-bit"
+                }
+              ],
+              "notes": "Hidden input name=wepKeyLen. Shown only for security_method=1 (WEP) when use1x=1 (with RADIUS fields); hidden otherwise."
+            },
+            {
+              "name": "radiusIP",
+              "label": "RADIUS Server IP Address",
+              "type": "text",
+              "constraints": "maxlength 15; non-empty valid IPv4 host for RADIUS (checkHostIP with checkEmpty=1: validateKey, not loopback, first octet 1-223, last octet 0-254)",
+              "notes": "Input id B_radiusIP, name=radiusIP."
+            },
+            {
+              "name": "radiusPort",
+              "label": "RADIUS Server Port",
+              "type": "text",
+              "constraints": "maxlength 5; digits only; code checks range 0-65535 (sji_checkdigitrange(...,0,65535)) although warning label mentions 1-65535",
+              "notes": "Input id B_radiusPort, name=radiusPort."
+            },
+            {
+              "name": "radiusPass",
+              "label": "RADIUS Server Password",
+              "type": "password",
+              "constraints": "maxlength 64",
+              "notes": "Input id B_radiusPass, name=radiusPass. Not validated client-side."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Hardcoded band selector."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id 2G_SECURITY_CONFIG_FORM (source omits space before method in action attribute). Submit button id 2G_SECURITY_CONFIG_SUBMIT after CHECK_2G_SEC. Validation: WEP key0 length==maxlength when use1x=0 & method=1; RADIUS checks when (use1x=1 & method 0/1) or (wpaAuth=1 & method not 0/1): radiusIP checkHostIP(...,1), radiusPort digits 0-65535; PSK rules when method not 0/1 & wpaAuth=2 (pskFormat0: 8-63 chars + sji_checkWifiPsk; pskFormat1: length==64); method 6 requires at least one WPA cipher and at least one WPA2 cipher; method 16/20 checks wpa2ciphersuite_a=='1' (quirk) with .WPA3_mode warning. No page refresh callback on success (default ajaxForm_init: 'success' hides waiting, FMask_init, MyAlert LANG_SUBMIT_SUCCESS; non-success MyAlert(L(data)) or console.log)."
+        },
+        {
+          "id": "multiple_bssid_24g",
+          "title": "2.4G WLAN Multiple BSSID Settings (Multi-AP)",
+          "action": "boaform/getASPdata/formWlanMultipleAP",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "wl_disable1",
+              "label": "AP-1 Disable WLAN Interface",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_AP1_Enable backed by hidden input wl_disable1 ('0'/'1'). Note 0 = enabled, 1 = disabled; validation requires SSID1 non-empty/legal when wl_disable1=='0'. AP tab button #2_4g_AP_1 shows/hides the AP-1 div and reveals submit."
+            },
+            {
+              "name": "wl_band1",
+              "label": "AP-1 Band",
+              "type": "select",
+              "options": [],
+              "notes": "Menu row id 2_4g_AP1_Band, hidden input name=wl_band1. Options from GET getASPdata/band_init_24G via wl_band_init(). Options are not hardcoded at runtime: band_init() calls OneForAll('getASPdata/band_init_24G') on every render and builds options as [responseKey, responseValue] from key=value lines. Commented-out fallback in source: 0=2.4 GHz (B), 1=2.4 GHz (G), 2=2.4 GHz (B+G), 7=2.4 GHz (N), 9=2.4 GHz (G+N), 10=2.4 GHz (B+G+N). Click handler also recognizes 127,135,137,138."
+            },
+            {
+              "name": "wl_ssid1",
+              "label": "AP-1 SSID",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 32; if wl_disable1=='0' non-empty and must not contain '/', '<', '>', '='",
+              "notes": "Input id 2_4g_AP1_SSID, name=wl_ssid1. Validated by check_Multi_SSID_setting; on error auto-clicks AP tab. If g_page_cstmfun.CF_WLAN_SSID_VIRTUAL is set and not '-', AP3 column/button and last .B_wpaSSID are removed at init (virtual SSID mode supports only 2 APs)."
+            },
+            {
+              "name": "TxRate1",
+              "label": "AP-1 Data Rate",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto"
+                },
+                {
+                  "value": "1",
+                  "label": "1M"
+                },
+                {
+                  "value": "2",
+                  "label": "2M"
+                },
+                {
+                  "value": "3",
+                  "label": "5.5M"
+                },
+                {
+                  "value": "4",
+                  "label": "11M"
+                },
+                {
+                  "value": "5",
+                  "label": "6M"
+                },
+                {
+                  "value": "6",
+                  "label": "9M"
+                },
+                {
+                  "value": "7",
+                  "label": "12M"
+                },
+                {
+                  "value": "8",
+                  "label": "18M"
+                },
+                {
+                  "value": "9",
+                  "label": "24M"
+                },
+                {
+                  "value": "10",
+                  "label": "36M"
+                },
+                {
+                  "value": "11",
+                  "label": "48M"
+                },
+                {
+                  "value": "12",
+                  "label": "54M"
+                },
+                {
+                  "value": "13",
+                  "label": "MCS0"
+                },
+                {
+                  "value": "14",
+                  "label": "MCS1"
+                },
+                {
+                  "value": "15",
+                  "label": "MCS2"
+                },
+                {
+                  "value": "16",
+                  "label": "MCS3"
+                },
+                {
+                  "value": "17",
+                  "label": "MCS4"
+                },
+                {
+                  "value": "18",
+                  "label": "MCS5"
+                },
+                {
+                  "value": "19",
+                  "label": "MCS6"
+                },
+                {
+                  "value": "20",
+                  "label": "MCS7"
+                },
+                {
+                  "value": "21",
+                  "label": "MCS8"
+                },
+                {
+                  "value": "22",
+                  "label": "MCS9"
+                },
+                {
+                  "value": "23",
+                  "label": "MCS10"
+                },
+                {
+                  "value": "24",
+                  "label": "MCS11"
+                },
+                {
+                  "value": "25",
+                  "label": "MCS12"
+                },
+                {
+                  "value": "26",
+                  "label": "MCS13"
+                },
+                {
+                  "value": "27",
+                  "label": "MCS14"
+                },
+                {
+                  "value": "28",
+                  "label": "MCS15"
+                }
+              ],
+              "notes": "Menu row id 2_4g_AP1_data_rate, hidden input name=TxRate1. Options filtered by band selection via Rate_dropmenu_init() on #MULTI_AP_PAGE_ROW click: parses text between '(' and ')' in #2_4g_AP1_Band_Link; Rate_B=1-4, Rate_G=5-12, Rate_N=13-28 (B, G, B+G, N, G+N, B+G+N combinations). Value 0 (Auto) always shown."
+            },
+            {
+              "name": "wl_hide_ssid1",
+              "label": "AP-1 Cancel Broadcast",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_AP1_Broadcast_SSID backed by hidden input wl_hide_ssid1 ('0'/'1')."
+            },
+            {
+              "name": "wl_access1",
+              "label": "AP-1 Block Relay",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_AP1_Block_Relay backed by hidden input wl_access1 ('0'/'1')."
+            },
+            {
+              "name": "wl_disable2",
+              "label": "AP-2 Disable WLAN Interface",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_AP2_Enable backed by hidden input wl_disable2 ('0'/'1'). Note 0 = enabled, 1 = disabled; validation requires SSID2 non-empty/legal when wl_disable2=='0'. AP tab button #2_4g_AP_2 shows/hides the AP-2 div and reveals submit."
+            },
+            {
+              "name": "wl_band2",
+              "label": "AP-2 Band",
+              "type": "select",
+              "options": [],
+              "notes": "Menu row id 2_4g_AP2_Band, hidden input name=wl_band2. Options from GET getASPdata/band_init_24G via wl_band_init(). Options are not hardcoded at runtime: band_init() calls OneForAll('getASPdata/band_init_24G') on every render and builds options as [responseKey, responseValue] from key=value lines. Commented-out fallback in source: 0=2.4 GHz (B), 1=2.4 GHz (G), 2=2.4 GHz (B+G), 7=2.4 GHz (N), 9=2.4 GHz (G+N), 10=2.4 GHz (B+G+N). Click handler also recognizes 127,135,137,138."
+            },
+            {
+              "name": "wl_ssid2",
+              "label": "AP-2 SSID",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 32; if wl_disable2=='0' non-empty and must not contain '/', '<', '>', '='",
+              "notes": "Input id 2_4g_AP2_SSID, name=wl_ssid2. Validated by check_Multi_SSID_setting; on error auto-clicks AP tab. If g_page_cstmfun.CF_WLAN_SSID_VIRTUAL is set and not '-', AP3 column/button and last .B_wpaSSID are removed at init (virtual SSID mode supports only 2 APs)."
+            },
+            {
+              "name": "TxRate2",
+              "label": "AP-2 Data Rate",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto"
+                },
+                {
+                  "value": "1",
+                  "label": "1M"
+                },
+                {
+                  "value": "2",
+                  "label": "2M"
+                },
+                {
+                  "value": "3",
+                  "label": "5.5M"
+                },
+                {
+                  "value": "4",
+                  "label": "11M"
+                },
+                {
+                  "value": "5",
+                  "label": "6M"
+                },
+                {
+                  "value": "6",
+                  "label": "9M"
+                },
+                {
+                  "value": "7",
+                  "label": "12M"
+                },
+                {
+                  "value": "8",
+                  "label": "18M"
+                },
+                {
+                  "value": "9",
+                  "label": "24M"
+                },
+                {
+                  "value": "10",
+                  "label": "36M"
+                },
+                {
+                  "value": "11",
+                  "label": "48M"
+                },
+                {
+                  "value": "12",
+                  "label": "54M"
+                },
+                {
+                  "value": "13",
+                  "label": "MCS0"
+                },
+                {
+                  "value": "14",
+                  "label": "MCS1"
+                },
+                {
+                  "value": "15",
+                  "label": "MCS2"
+                },
+                {
+                  "value": "16",
+                  "label": "MCS3"
+                },
+                {
+                  "value": "17",
+                  "label": "MCS4"
+                },
+                {
+                  "value": "18",
+                  "label": "MCS5"
+                },
+                {
+                  "value": "19",
+                  "label": "MCS6"
+                },
+                {
+                  "value": "20",
+                  "label": "MCS7"
+                },
+                {
+                  "value": "21",
+                  "label": "MCS8"
+                },
+                {
+                  "value": "22",
+                  "label": "MCS9"
+                },
+                {
+                  "value": "23",
+                  "label": "MCS10"
+                },
+                {
+                  "value": "24",
+                  "label": "MCS11"
+                },
+                {
+                  "value": "25",
+                  "label": "MCS12"
+                },
+                {
+                  "value": "26",
+                  "label": "MCS13"
+                },
+                {
+                  "value": "27",
+                  "label": "MCS14"
+                },
+                {
+                  "value": "28",
+                  "label": "MCS15"
+                }
+              ],
+              "notes": "Menu row id 2_4g_AP2_data_rate, hidden input name=TxRate2. Options filtered by band selection via Rate_dropmenu_init() on #MULTI_AP_PAGE_ROW click: parses text between '(' and ')' in #2_4g_AP2_Band_Link; Rate_B=1-4, Rate_G=5-12, Rate_N=13-28 (B, G, B+G, N, G+N, B+G+N combinations). Value 0 (Auto) always shown."
+            },
+            {
+              "name": "wl_hide_ssid2",
+              "label": "AP-2 Cancel Broadcast",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_AP2_Broadcast_SSID backed by hidden input wl_hide_ssid2 ('0'/'1')."
+            },
+            {
+              "name": "wl_access2",
+              "label": "AP-2 Block Relay",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_AP2_Block_Relay backed by hidden input wl_access2 ('0'/'1')."
+            },
+            {
+              "name": "wl_disable3",
+              "label": "AP-3 Disable WLAN Interface",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_AP3_Enable backed by hidden input wl_disable3 ('0'/'1'). Note 0 = enabled, 1 = disabled; validation requires SSID3 non-empty/legal when wl_disable3=='0'. AP tab button #2_4g_AP_3 shows/hides the AP-3 div and reveals submit."
+            },
+            {
+              "name": "wl_band3",
+              "label": "AP-3 Band",
+              "type": "select",
+              "options": [],
+              "notes": "Menu row id 2_4g_AP3_Band, hidden input name=wl_band3. Options from GET getASPdata/band_init_24G via wl_band_init(). Options are not hardcoded at runtime: band_init() calls OneForAll('getASPdata/band_init_24G') on every render and builds options as [responseKey, responseValue] from key=value lines. Commented-out fallback in source: 0=2.4 GHz (B), 1=2.4 GHz (G), 2=2.4 GHz (B+G), 7=2.4 GHz (N), 9=2.4 GHz (G+N), 10=2.4 GHz (B+G+N). Click handler also recognizes 127,135,137,138."
+            },
+            {
+              "name": "wl_ssid3",
+              "label": "AP-3 SSID",
+              "type": "text",
+              "required": false,
+              "constraints": "maxlength 32; if wl_disable3=='0' non-empty and must not contain '/', '<', '>', '='",
+              "notes": "Input id 2_4g_AP3_SSID, name=wl_ssid3. Validated by check_Multi_SSID_setting; on error auto-clicks AP tab. If g_page_cstmfun.CF_WLAN_SSID_VIRTUAL is set and not '-', AP3 column/button and last .B_wpaSSID are removed at init (virtual SSID mode supports only 2 APs)."
+            },
+            {
+              "name": "TxRate3",
+              "label": "AP-3 Data Rate",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto"
+                },
+                {
+                  "value": "1",
+                  "label": "1M"
+                },
+                {
+                  "value": "2",
+                  "label": "2M"
+                },
+                {
+                  "value": "3",
+                  "label": "5.5M"
+                },
+                {
+                  "value": "4",
+                  "label": "11M"
+                },
+                {
+                  "value": "5",
+                  "label": "6M"
+                },
+                {
+                  "value": "6",
+                  "label": "9M"
+                },
+                {
+                  "value": "7",
+                  "label": "12M"
+                },
+                {
+                  "value": "8",
+                  "label": "18M"
+                },
+                {
+                  "value": "9",
+                  "label": "24M"
+                },
+                {
+                  "value": "10",
+                  "label": "36M"
+                },
+                {
+                  "value": "11",
+                  "label": "48M"
+                },
+                {
+                  "value": "12",
+                  "label": "54M"
+                },
+                {
+                  "value": "13",
+                  "label": "MCS0"
+                },
+                {
+                  "value": "14",
+                  "label": "MCS1"
+                },
+                {
+                  "value": "15",
+                  "label": "MCS2"
+                },
+                {
+                  "value": "16",
+                  "label": "MCS3"
+                },
+                {
+                  "value": "17",
+                  "label": "MCS4"
+                },
+                {
+                  "value": "18",
+                  "label": "MCS5"
+                },
+                {
+                  "value": "19",
+                  "label": "MCS6"
+                },
+                {
+                  "value": "20",
+                  "label": "MCS7"
+                },
+                {
+                  "value": "21",
+                  "label": "MCS8"
+                },
+                {
+                  "value": "22",
+                  "label": "MCS9"
+                },
+                {
+                  "value": "23",
+                  "label": "MCS10"
+                },
+                {
+                  "value": "24",
+                  "label": "MCS11"
+                },
+                {
+                  "value": "25",
+                  "label": "MCS12"
+                },
+                {
+                  "value": "26",
+                  "label": "MCS13"
+                },
+                {
+                  "value": "27",
+                  "label": "MCS14"
+                },
+                {
+                  "value": "28",
+                  "label": "MCS15"
+                }
+              ],
+              "notes": "Menu row id 2_4g_AP3_data_rate, hidden input name=TxRate3. Options filtered by band selection via Rate_dropmenu_init() on #MULTI_AP_PAGE_ROW click: parses text between '(' and ')' in #2_4g_AP3_Band_Link; Rate_B=1-4, Rate_G=5-12, Rate_N=13-28 (B, G, B+G, N, G+N, B+G+N combinations). Value 0 (Auto) always shown."
+            },
+            {
+              "name": "wl_hide_ssid3",
+              "label": "AP-3 Cancel Broadcast",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_AP3_Broadcast_SSID backed by hidden input wl_hide_ssid3 ('0'/'1')."
+            },
+            {
+              "name": "wl_access3",
+              "label": "AP-3 Block Relay",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_AP3_Block_Relay backed by hidden input wl_access3 ('0'/'1')."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Hardcoded in appended HTML inside Multi_AP_form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id Multi_AP_form action=formWlanMultipleAP. Three AP sub-sections (#2_4g_AP1_setting_div/#2_4g_AP2_setting_div/#2_4g_AP3_setting_div) hidden initially; tab buttons #2_4g_AP_1/2/3 (#2_4g_AP_2 etc) toggle visibility and show/hide submit button #Multi_AP_Submit (label Submit). check_Multi_SSID_setting validates visible/enabled AP SSIDs (when wl_disableN=='0'): non-empty and no / < > =; auto-clicks tab of failing AP. Success cb basic_config_success_refresh() re-runs all init GETs + FMask_init; default success alert LANG_SUBMIT_SUCCESS."
+        },
+        {
+          "id": "advanced_wlan_24g",
+          "title": "2.4G Advanced",
+          "action": "boaform/getASPdata/formAdvanceSetup",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "fragThreshold",
+              "label": "Fragment Threshold",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 4; decimal digits only; integer 256-2346",
+              "notes": "Input id 2_4g_fragThreshold, name=fragThreshold. check_Adv_Config: checkDigit==0 warns LANG_INVALID_VALUE_IT_SHOULD_BE_IN_DECIMAL_NUMBER_0_9; empty or <256 or >2346 warns LANG_INVALID_VALUE_OF_FRAGMENT_THRESHOLD_INPUT_VALUE_SHOULD_BE_BETWEEN_256_2346_IN_DECIMAL."
+            },
+            {
+              "name": "rtsThreshold",
+              "label": "RTS Threshold",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 4; decimal digits only; integer 0-2347",
+              "notes": "Input id 2_4g_rtsThreshold, name=rtsThreshold. check_Adv_Config checks digits, non-empty, num<=2347 (LANG_INVALID_VALUE_OF_RTS_THRESHOLD_INPUT_VALUE_SHOULD_BE_BETWEEN_0_2347_IN_DECIMAL)."
+            },
+            {
+              "name": "beaconInterval",
+              "label": "Beacon Interval",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 4; decimal digits only; integer 20-1024",
+              "notes": "Input id 2_4g_beaconInterval, name=beaconInterval. check_Adv_Config checks digits, non-empty, 20<=num<=1024 (LANG_INVALID_VALUE_OF_BEACON_INTERVAL_INPUT_VALUE_SHOULD_BE_BETWEEN_20_1024_IN_DECIMAL)."
+            },
+            {
+              "name": "txRate",
+              "label": "Data Rate",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto"
+                },
+                {
+                  "value": "1",
+                  "label": "1M"
+                },
+                {
+                  "value": "2",
+                  "label": "2M"
+                },
+                {
+                  "value": "3",
+                  "label": "5.5M"
+                },
+                {
+                  "value": "4",
+                  "label": "11M"
+                },
+                {
+                  "value": "5",
+                  "label": "6M"
+                },
+                {
+                  "value": "6",
+                  "label": "9M"
+                },
+                {
+                  "value": "7",
+                  "label": "12M"
+                },
+                {
+                  "value": "8",
+                  "label": "18M"
+                },
+                {
+                  "value": "9",
+                  "label": "24M"
+                },
+                {
+                  "value": "10",
+                  "label": "36M"
+                },
+                {
+                  "value": "11",
+                  "label": "48M"
+                },
+                {
+                  "value": "12",
+                  "label": "54M"
+                },
+                {
+                  "value": "13",
+                  "label": "MCS0"
+                },
+                {
+                  "value": "14",
+                  "label": "MCS1"
+                },
+                {
+                  "value": "15",
+                  "label": "MCS2"
+                },
+                {
+                  "value": "16",
+                  "label": "MCS3"
+                },
+                {
+                  "value": "17",
+                  "label": "MCS4"
+                },
+                {
+                  "value": "18",
+                  "label": "MCS5"
+                },
+                {
+                  "value": "19",
+                  "label": "MCS6"
+                },
+                {
+                  "value": "20",
+                  "label": "MCS7"
+                },
+                {
+                  "value": "21",
+                  "label": "MCS8"
+                },
+                {
+                  "value": "22",
+                  "label": "MCS9"
+                },
+                {
+                  "value": "23",
+                  "label": "MCS10"
+                },
+                {
+                  "value": "24",
+                  "label": "MCS11"
+                },
+                {
+                  "value": "25",
+                  "label": "MCS12"
+                },
+                {
+                  "value": "26",
+                  "label": "MCS13"
+                },
+                {
+                  "value": "27",
+                  "label": "MCS14"
+                },
+                {
+                  "value": "28",
+                  "label": "MCS15"
+                }
+              ],
+              "notes": "Menu row id 2_4g_Adv_data_rate, hidden input name=txRate. Options filtered by band text from #B_band_Link via Adv_Rate_dropmenu_init() bound on #2_4g_Adv_data_rate_Link click: parses mode string; B=1-4,G=5-12,N=13-28; key length <=2 uses Rate_<key>, length 3 concats first and last char, else B+G+N. Value 0 Auto always shown."
+            },
+            {
+              "name": "preamble",
+              "label": "Preamble Type",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Long Preamble"
+                },
+                {
+                  "value": "1",
+                  "label": "Short Preamble"
+                }
+              ],
+              "notes": "Hidden input name=preamble."
+            },
+            {
+              "name": "protection",
+              "label": "Protection",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_protection backed by hidden input protection ('0'/'1')."
+            },
+            {
+              "name": "aggregation",
+              "label": "Aggregation",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_aggregation backed by hidden input aggregation ('0'/'1')."
+            },
+            {
+              "name": "shortGI0",
+              "label": "Short GI",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_shortGI0 backed by hidden input shortGI0 ('0'/'1')."
+            },
+            {
+              "name": "dot11kEnabled",
+              "label": "802.11k Support",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_dot11kEnabled backed by hidden input dot11kEnabled ('0'/'1'). #ADV_CONFIG_PAGE_ROW click handler shows dot11vEnabled row only if dot11kEnabled=='1'."
+            },
+            {
+              "name": "dot11vEnabled",
+              "label": "802.11v Support",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_dot11vEnabled backed by hidden input dot11vEnabled ('0'/'1'). Row hidden unless input[name=dot11kEnabled] value=='1' on #ADV_CONFIG_PAGE_ROW click."
+            },
+            {
+              "name": "dot11rEnabled",
+              "label": "802.11r Support",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #2_4g_dot11rEnabled backed by hidden input dot11rEnabled ('0'/'1')."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Hardcoded band selector."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id 2_4g_Adv_Config_form action=formAdvanceSetup. Submit button id 2_4g_Adv_Config_submit after check_Adv_Config. Clicks on #2_4g_Adv_data_rate_Link run Adv_Rate_dropmenu_init(). Success cb ADV_CONFIG_after_success() re-GETs boaform/getASPdata/Wlan_Adv_Data_init_2G and reapplies data; default ajaxForm success also FMask_init + LANG_SUBMIT_SUCCESS alert."
+        },
+        {
+          "id": "wps_disable_2_4g",
+          "title": "WPS Settings - Disable WPS toggle",
+          "action": "boaform/getASPdata/formWsc",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "disableWPS",
+              "label": "Disable WPS",
+              "type": "hidden",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "WPS enabled (checkbox unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "Disable WPS (checkbox checked)"
+                }
+              ],
+              "notes": "Raw hidden input name=disableWPS (no value attribute; filled from GET WPS_Page_init_2G via set_obj_data_to_html). Visible control is unnamed checkbox #2_4g_disable_WPS inside .switch-3d; Auto_Page_generate base_control_js_generate attaches click handler setting hidden disableWPS to '1' when checked / '0' when unchecked. QUIRK: set_obj_data_to_html sets hidden input only and does not sync checkbox visual state."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Hardcoded in raw form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Raw HTML form id=2_4g_disable_WPS_form name=formWsc action=/boaform/getASPdata/formWsc method=POST. Triggered by clicking checkbox #2_4g_disable_WPS: setTimeout 50ms shows #waiting_animation, sets $.ajaxSettings.async=true and calls $(form).submit() which is intercepted by jquery.form ajaxForm. Response: exact 'success' hides waiting animation; anything else hides waiting and swal(LANG_ERROR, LANG_CONFIG+LANG_ERROR, warning). Callback calls FMask_init() to refresh csrfMask. Also #WPS_PAGE_ROW click handler hides/shows the Start PBC and Start PIN subforms depending on $(\"input[name='disableWPS']\").val()=='1'."
+        },
+        {
+          "id": "wps_pbc_2_4g",
+          "title": "WPS Settings - Start PBC",
+          "action": "boaform/getASPdata/formWsc",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "localPin",
+              "label": "Self PIN Number",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 8 (input); PIN validation accepts 4 or 8 numeric digits; 8-digit PIN must pass WPS checksum (3,1,3,1,3,1,3,1 weighted sum mod 10 == 0)",
+              "notes": "Input id 2_4g_Local_PIN name=localPin. Prefilled from GET WPS_Page_init_2G response key localPin. Clicking icon #refresh_local_pin generates random 7-digit number whose first digit is non-zero plus compute_pin_checksum() as 8th digit and writes it into every input[name='localPin'] (pure JS, no HTTP)."
+            },
+            {
+              "name": "triggerPBC",
+              "label": "Trigger PBC",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded hidden marker selecting PBC action on formWsc."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Hardcoded in raw form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Raw HTML form id=2_4g_Start_PBC_form name=formWsc action=/boaform/getASPdata/formWsc method=POST. Button #2_4g_Start_PBC_submit click validates check_pin_input('#2_4g_Local_PIN') (check_pin_code: length must be 4 or 8 -> error1; all digits -> error2; 8-digit checksum -> error3), then shows waiting animation and submits via ajaxForm. Response: exact 'startPBC' hides waiting and swal(LANG_START_PBC_MSG); else swal(LANG_ERROR, LANG_CONFIG+LANG_ERROR, warning). Callback calls FMask_init()."
+        },
+        {
+          "id": "wps_pin_2_4g",
+          "title": "WPS Settings - Start PIN",
+          "action": "boaform/getASPdata/formWsc",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "peerPin",
+              "label": "Client PIN Number",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 8 (input); PIN validation accepts 4 or 8 numeric digits; 8-digit PIN must pass WPS checksum",
+              "notes": "Input id 2_4g_Client_PIN name=peerPin. Entered by user (not prefilled; set_obj_data_to_html(WLAN_WPS_DATA) only fills matching keys if present)."
+            },
+            {
+              "name": "setPIN",
+              "label": "Set PIN",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded hidden marker selecting PIN action on formWsc."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Hardcoded in raw form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Raw HTML form id=2_4g_Start_PIN_form name=formWsc action=/boaform/getASPdata/formWsc method=POST. Button #2_4g_Start_PIN_submit click validates check_pin_input('#2_4g_Client_PIN'), shows waiting animation and submits via ajaxForm. Response: exact 'StartPIN' hides waiting and swal(LANG_START_PIN_MSG); else swal(LANG_ERROR, LANG_CONFIG+LANG_ERROR, warning). Callback calls FMask_init()."
+        }
+      ],
+      "notes": "Sidebar: under Network -> LANG_NETWORK -> h6 LANG_WLAN -> entry [Network_2.4G_control.js, 0, '2.4G', 'net_2g'] in both Admin_Sidebar and User_Sidebar. Page builds 5 card sections in one document.ready: BS_PAGE_INIT, SEC_PAGE_INIT, MULTI_AP_PAGE_INIT, ADV_PAGE_INIT, WPS_PAGE_INIT, then Cipher_suite_Click_init(), Global_Click_Monitoring(), clicks first .B_wpaSSID, #2G_WLAN_BASIC_CONFIG_ROW, #MULTI_AP_PAGE_ROW, #ADV_CONFIG_PAGE_ROW, #WPS_PAGE_ROW. Note FMask_init is not called in document.ready here; relies on global setTimeout(FMask_init,1000) and later callbacks. All menu rows are custom dropdowns backed by hidden inputs; switches are custom .switch-3d checkboxes backed by hidden inputs with std ['0','1'] (Page_switch_std=2). SSID list for security is built from GET initWlWpa_data_2G lines, options [entry.index, SSIDName]. Band steering link: sidebar also has entry ['Network_BandSteering_control.js', 0, 'Band Steering', 'net_dual'] (admin+user), gated/removed by page_custom() in language_support.js when g_page_attr.no_bandsteering (derived from g_page_cstmfun.CF_WEB_BANDSTEERING_EN & 1; custom_page.txt shows CF_WEB_BANDSTEERING_EN=0). Network_BandSteering_control.js: GET boaform/getASPdata/initBandSteeringPage (keyvalue_lines) and POST boaform/getASPdata/formBandSteering (fields BandSteeringEn, wifi_name, wifi_password, thresholdHighRssi, thresholdLowRssi, csrfMask; wifi fields disabled when BandSteeringEn==0). No sample response files exist for the 2.4G init endpoints in capture-files/live or capture-files/status-samples (only status-page files like wlStatus_parm.txt, wirelessClientList.txt). Export snapshot portal-capture/export_raw.out shows related config chains WLAN_MBSSIB_TBL (per-index fields encrypt, wpaAuth, wpaPSK, wpaPSKFormat, wlanDisabled, ssid, hidessid, etc.), useful for response names but not proof of exact endpoint payloads."
+    },
+    {
+      "id": "net_5g",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Network_5G_control.js",
+      "title": "5G",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/wlanPageInit_5G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "OneForAll synchronous $.get in BS_PAGE_INIT (document ready and after basic_config_success_refresh). Applied to 5G basic form fields."
+        },
+        {
+          "path": "boaform/getASPdata/band_init_5G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in BS_PAGE_INIT band_init() and MULTI_AP_PAGE_INIT wl_band_init() (AP1..AP3). key=value lines become [key,value] options for B_band and 5g_AP{1,2,3}_Band."
+        },
+        {
+          "path": "boaform/getASPdata/initWlWpa_data_5G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in SEC_PAGE_INIT. Each line '<SSIDName>=<& separated nested fields>' parsed via Page_data_obj_init + nest_obj_init; builds B_wpaSSID options [index, SSIDName] and per-SSID security data."
+        },
+        {
+          "path": "boaform/getASPdata/initSecurityMethod_5G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in SEC_PAGE_INIT security_method_init(): key=value lines become [key,label] options of security_method menu."
+        },
+        {
+          "path": "boaform/getASPdata/Multi_AP_Page_init_5G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in MULTI_AP_PAGE_INIT. If response lacks wl_ssid1 (undefined), JS hides #5g_AP_1 header th and the following th (hides AP1 column/button). Fields wl_disable1..3, wl_band1..3, wl_ssid1..3, TxRate1..3, wl_hide_ssid1..3, wl_access1..3."
+        },
+        {
+          "path": "boaform/getASPdata/Wlan_Adv_Data_init_5G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in ADV_PAGE_INIT and again in ADV_CONFIG_after_success after formAdvanceSetup success."
+        },
+        {
+          "path": "boaform/getASPdata/WPS_Page_init_5G",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in WPS_PAGE_INIT. Applied to 5G raw WPS forms (disableWPS, localPin, etc.)."
+        },
+        {
+          "path": "boaform/getASPdata/get_ALL_wan_interface_name",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously inside interface_menu_init() while building Easy Mesh waninf menu. If response has no '=' returns fallback menu [['1','None']]. Otherwise parsed via Page_data_obj_init and menu pushes [obj[key], obj[key]] (uses values as both option value and label)."
+        },
+        {
+          "path": "boaform/getASPdata/get_ESM_Page_data",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called in Easy_Mesh_INIT (document ready and after basic_config_success_refresh). Parsed into WLAN_ESM_DATA used by set_obj_data_to_html and visibility logic: fields include vsolmesh (parseInt decides whether role switch or mesh_role menu is shown), device_name_text, role, mesh_role, waninf, needEnable11kv, accept_vert_ssid_control. Probe files status-samples/get_ESM_Page_data.raw and get_ESM_State_data.raw exist but are 0 bytes (empty)."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "Global helper FMask_init() synchronous GET CSRF token injected as hidden csrfMask into every non-login form (initial setTimeout 1000ms, Keep_Page_alive, after ajaxForm callbacks)."
+        }
+      ],
+      "actions": [
+        {
+          "id": "basic_wlan_setup_5g",
+          "title": "5G WLAN Basic Setting",
+          "action": "boaform/getASPdata/formWlanSetup",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "wlanDisabled",
+              "label": "Disable WLAN Interface",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #B_wlanDisabled backed by hidden input wlanDisabled ('0'/'1'; header switch_std=2). Value '1' disables basic rows and hides Security/Multi-AP/Advanced/WPS/Easy Mesh sections. Filled from GET wlanPageInit_5G."
+            },
+            {
+              "name": "band",
+              "label": "Band",
+              "type": "select",
+              "options": [],
+              "notes": "Options are not hardcoded at runtime: band_init() calls OneForAll('getASPdata/band_init_5G') on every render and builds options as [responseKey, responseValue] from key=value lines. Commented-out fallback in source: 3=5 GHz (A), 7=5 GHz (N), 11=5 GHz (A+N), 63=5 GHz (AC), 71=5 GHz (N+AC), 75=5 GHz (A+N+AC). Click handler also recognizes 127,191,199,203. On change/init click: band in 75,71,63,127,191,199,203 => chanwid='2' (80MHz); band 11 or 7 => chanwid='1' (40MHz); else chanwid='0'."
+            },
+            {
+              "name": "mode",
+              "label": "Mode",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "AP"
+                }
+              ],
+              "notes": "Hidden input name=mode. Only AP offered (Client commented out)."
+            },
+            {
+              "name": "ssid",
+              "label": "SSID",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 32; non-empty; must not contain '/', '<', '>', '='",
+              "notes": "Input id B_ssid, name=ssid. Validated by CHECK_5G_BASIC."
+            },
+            {
+              "name": "wlHide",
+              "label": "Cancel Broadcast",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #B_wlHide backed by hidden input wlHide ('0'/'1')."
+            },
+            {
+              "name": "wl_access",
+              "label": "Block Relay",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #B_wl_access backed by hidden input wl_access ('0'/'1')."
+            },
+            {
+              "name": "wl_wmm_func",
+              "label": "WMM",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #B_wl_wmm_func backed by hidden input wl_wmm_func ('0'/'1')."
+            },
+            {
+              "name": "chanwid",
+              "label": "Channel Width",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "20MHz"
+                },
+                {
+                  "value": "1",
+                  "label": "40MHz"
+                },
+                {
+                  "value": "2",
+                  "label": "80MHz"
+                },
+                {
+                  "value": "3",
+                  "label": "160MHz"
+                },
+                {
+                  "value": "4",
+                  "label": "20/40/80MHz"
+                },
+                {
+                  "value": "5",
+                  "label": "20/40/80/160MHz"
+                }
+              ],
+              "notes": "Hidden input name=chanwid. Dynamic enable: for AC-capable bands (75,71,63,127,191,199,203) all options shown; for 11/7 only options 0,1,2 shown (3,4,5 hidden); otherwise chanwid row hidden. Clicking chanwid sets chan='20' (quirk: value 20 has no option in this menu). page_custom() in language_support.js removes option value '4' (20/40/80MHz) from #B_chanwid_Table when !g_page_attr.no_wlan160M."
+            },
+            {
+              "name": "chan",
+              "label": "Channel Number",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto (DFS) (LANG_AUTO_WITH_DFS)"
+                },
+                {
+                  "value": "34",
+                  "label": "34"
+                },
+                {
+                  "value": "36",
+                  "label": "36"
+                },
+                {
+                  "value": "40",
+                  "label": "40"
+                },
+                {
+                  "value": "42",
+                  "label": "42"
+                },
+                {
+                  "value": "44",
+                  "label": "44"
+                },
+                {
+                  "value": "48",
+                  "label": "48"
+                },
+                {
+                  "value": "52",
+                  "label": "52"
+                },
+                {
+                  "value": "56",
+                  "label": "56"
+                },
+                {
+                  "value": "60",
+                  "label": "60"
+                },
+                {
+                  "value": "64",
+                  "label": "64"
+                },
+                {
+                  "value": "100",
+                  "label": "100"
+                },
+                {
+                  "value": "104",
+                  "label": "104"
+                },
+                {
+                  "value": "108",
+                  "label": "108"
+                },
+                {
+                  "value": "112",
+                  "label": "112"
+                },
+                {
+                  "value": "116",
+                  "label": "116"
+                },
+                {
+                  "value": "120",
+                  "label": "120"
+                },
+                {
+                  "value": "124",
+                  "label": "124"
+                },
+                {
+                  "value": "128",
+                  "label": "128"
+                },
+                {
+                  "value": "132",
+                  "label": "132"
+                },
+                {
+                  "value": "136",
+                  "label": "136"
+                },
+                {
+                  "value": "140",
+                  "label": "140"
+                },
+                {
+                  "value": "144",
+                  "label": "144"
+                },
+                {
+                  "value": "149",
+                  "label": "149"
+                },
+                {
+                  "value": "153",
+                  "label": "153"
+                },
+                {
+                  "value": "157",
+                  "label": "157"
+                },
+                {
+                  "value": "161",
+                  "label": "161"
+                },
+                {
+                  "value": "165",
+                  "label": "165"
+                },
+                {
+                  "value": "169",
+                  "label": "169"
+                },
+                {
+                  "value": "173",
+                  "label": "173"
+                },
+                {
+                  "value": "177",
+                  "label": "177"
+                }
+              ],
+              "notes": "Hidden input name=chan. Visibility filtered in #5G_WLAN_BASIC_CONFIG_ROW click handler using regdomain_demo value as index into channel_list_5g_dfs (regular), channel_list_5g_80m_dfs (chanwid='2'), channel_list_5g_160m_dfs (chanwid='3'); arrays length 17 indexed 0..16. Values 0 and 20 are skipped in filtering loop. When chanwid!='0' channels >161 are hidden. Clicking chanwid or regdomain_demo sets hidden chan='20' (commented-out option 'Auto (Without DFS)' value 20 was removed from dropdown)."
+            },
+            {
+              "name": "txpower",
+              "label": "Radio Power (%)",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "100%"
+                },
+                {
+                  "value": "1",
+                  "label": "75%"
+                },
+                {
+                  "value": "2",
+                  "label": "50%"
+                },
+                {
+                  "value": "3",
+                  "label": "25%"
+                },
+                {
+                  "value": "4",
+                  "label": "15%"
+                }
+              ],
+              "notes": "Hidden input name=txpower."
+            },
+            {
+              "name": "regdomain_demo",
+              "label": "Regdomain",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "(1) FCC"
+                },
+                {
+                  "value": "2",
+                  "label": "(2) IC"
+                },
+                {
+                  "value": "3",
+                  "label": "(3) ETSI"
+                },
+                {
+                  "value": "4",
+                  "label": "(4) SPAIN"
+                },
+                {
+                  "value": "5",
+                  "label": "(5) FRANCE"
+                },
+                {
+                  "value": "6",
+                  "label": "(6) MKK"
+                },
+                {
+                  "value": "7",
+                  "label": "(7) ISREAL"
+                },
+                {
+                  "value": "9",
+                  "label": "(9) MKK2"
+                },
+                {
+                  "value": "10",
+                  "label": "(10) MKK3"
+                },
+                {
+                  "value": "12",
+                  "label": "(12) RUSSIAN"
+                },
+                {
+                  "value": "13",
+                  "label": "(13) CN"
+                },
+                {
+                  "value": "14",
+                  "label": "(14) Global"
+                },
+                {
+                  "value": "15",
+                  "label": "(15) World-wide"
+                }
+              ],
+              "notes": "Hidden input name=regdomain_demo. Changing resets chan='20'."
+            },
+            {
+              "name": "basicrates",
+              "label": "Basic rates (computed)",
+              "type": "hidden",
+              "default": "",
+              "notes": "COMPUTED in CHECK_5G_BASIC before submit when wlanDisabled!='1'. band_int=parseInt(band,10)+1. bit0: basic|=0xf,oper|=0xf; bit1: oper|=0xff0, if !bit0 basic=WiFiTest?0x15f:0xf; bit2: oper|=0xff0, basic=WiFiTest?0x15f:0x1f0; bit3: if !(bit0|bit1) oper|=0xff0; if bit0|bit1 basic=0xf else basic=0x1f0; if band&64||band&128: basic=0x1f0,oper|=0xff0; finally oper|=basic."
+            },
+            {
+              "name": "operrates",
+              "label": "Operational rates (computed)",
+              "type": "hidden",
+              "default": "",
+              "notes": "COMPUTED by CHECK_5G_BASIC alongside basicrates; operRate|=basicRate."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Band selector: 0 for 2.4G, 1 for 5G. Hardcoded 1."
+            },
+            {
+              "name": "Band2G5GSupport",
+              "label": "Band 2G/5G support",
+              "type": "hidden",
+              "default": "2",
+              "notes": "Hardcoded 2 on 5G page (1 on 2.4G)."
+            },
+            {
+              "name": "WiFiTest",
+              "label": "WiFiTest flag",
+              "type": "hidden",
+              "default": "",
+              "notes": "Hardcoded empty string; read by CHECK_5G_BASIC."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id 5G_WLAN_BASIC_CONFIG_FORM (source action attribute missing space before method). Submit id 5G_BASIC_SUBMIT (label default wan_submit='Submit') after CHECK_5G_BASIC. Validation: ssid non-empty, no / < > =; computes basicrates/operrates when wlanDisabled!='1'. Note ctlband row is commented out in 5G source. Success cb basic_config_success_refresh(): re-runs BS_PAGE_INIT, SEC_PAGE_INIT, MULTI_AP_PAGE_INIT, ADV_PAGE_INIT, WPS_PAGE_INIT, Easy_Mesh_INIT (re-issuing all GETs including get_ESM_Page_data and get_ALL_wan_interface_name), rebinds cipher/global handlers, clicks first SSID + section headers, FMask_init()."
+        },
+        {
+          "id": "security_wlan_5g",
+          "title": "5G WLAN Security",
+          "action": "boaform/getASPdata/formWlEncrypt",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "wpaSSID",
+              "label": "SSID Name",
+              "type": "select",
+              "options": [],
+              "notes": "Menu row id B_wpaSSID, hidden input name=wpaSSID. Options built by ssid_name_select_init() from GET initWlWpa_data_2G/_5G: for each response line key (SSID name) and nested field index, option [index, SSIDName]. Clicking an SSID loads the corresponding nested record into the form via set_obj_data_to_html and sets cipher hidden fields for method 6 (WPA2 Mixed) or 16/20 (WPA3)."
+            },
+            {
+              "name": "security_method",
+              "label": "Encryption",
+              "type": "select",
+              "options": [],
+              "notes": "Options populated dynamically from GET initSecurityMethod_5G: key=value lines become [key,label]. Commented-out fallback in source: 0=None, 1=WEP, 2=WPA, 4=WPA2, 6=WPA2 Mixed. JS click logic additionally recognizes 16 and 20 as WPA3 modes (16/20 branch: hides wpaAuth, shows WPA3 cipher AES, forces wpa3ciphersuite_a=1, wpaAuth=2, pskFormat=0, shows pskValue). Hidden input name=security_method. Selection drives visibility of WEP/WPA/RADIUS/PSK fields and cipher suite UI: 0 None (use1x + optional RADIUS), 1 WEP (use1x, auth_type,length0,format0,key0; if use1x=1 then auth_type hidden/disabled, wepKeyLen+RADIUS shown, length0/format0/key0 hidden+disabled), 2 WPA (wpaAuth, WPA cipher UI; ciphersuite_a disabled=0, ciphersuite_t=1), 4 WPA2 (wpaAuth, WPA2 cipher UI; wpa2ciphersuite_t disabled=0, wpa2ciphersuite_a=1), 6 WPA2 Mixed (wpaAuth, both WPA and WPA2 cipher UI enabled), 16/20 WPA3 (wpaAuth hidden/forced 2, WPA3 cipher UI shown wpa3ciphersuite_a=1, pskFormat hidden/forced 0, pskValue shown)."
+            },
+            {
+              "name": "use1x",
+              "label": "802.1x Authentication",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #B_use1x backed by hidden input use1x ('0'/'1')."
+            },
+            {
+              "name": "auth_type",
+              "label": "Authentication",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Open System"
+                },
+                {
+                  "value": "1",
+                  "label": "Shared Key"
+                },
+                {
+                  "value": "2",
+                  "label": "Auto"
+                }
+              ],
+              "notes": "Hidden input name=auth_type. Shown for security_method 1 (WEP); hidden+disabled when use1x=1."
+            },
+            {
+              "name": "length0",
+              "label": "Key Length",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": " 64-bit"
+                },
+                {
+                  "value": "2",
+                  "label": "128-bit"
+                }
+              ],
+              "notes": "Hidden input name=length0. Shown for WEP use1x=0. Changing rewrites format0 option labels (ASCII/Hex 5/10 vs 13/26 chars) and sets key0 maxlength."
+            },
+            {
+              "name": "format0",
+              "label": "Key Format",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "ASCII (5 characters)"
+                },
+                {
+                  "value": "2",
+                  "label": "Hex (10 characters)"
+                }
+              ],
+              "notes": "Hidden input name=format0. Option labels dynamically changed to 'ASCII (13 characters)' / 'Hex (26 characters)' when length0=2. Sets key0 maxlength: length0=1,format0=1=>5; length0=1,format0=2=>10; length0=2,format0=1=>13; length0=2,format0=2=>26."
+            },
+            {
+              "name": "key0",
+              "label": "Encryption Key",
+              "type": "text",
+              "constraints": "When use1x=0 and security_method=1, length must equal current key0 maxlength (5/10/13/26 depending on length0/format0).",
+              "notes": "Input id B_key0, name=key0. No maxlength in row definition (HTML renders maxlength='undefined'); JS sets prop maxlength dynamically when WEP fields initialize. Validation error LANG_INVALID_LENGTH_OF_KEY_VALUE."
+            },
+            {
+              "name": "wpaAuth",
+              "label": "Authentication Mode",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Enterprise (RADIUS)"
+                },
+                {
+                  "value": "2",
+                  "label": "Personal (Pre-Shared Key)"
+                }
+              ],
+              "notes": "Hidden input name=wpaAuth. Shown for methods 2,4,6. When 1 shows radiusIP/radiusPort/radiusPass; when 2 shows pskFormat/pskValue. For methods 16/20 row hidden and value forced '2'."
+            },
+            {
+              "name": "ciphersuite_t",
+              "label": "WPA Cipher Suite TKIP",
+              "type": "hidden",
+              "default": "",
+              "notes": "Controlled by custom clickable div .WPA_mode .justhover[value='ciphersuite_t'] (text TKIP); click toggles class td_select and sets hidden value '1'/'0'. JS pseudo-val init: for security_method 2 (WPA) sets ciphersuite_t='1', disables ciphersuite_a and sets it '0'; method 6 (WPA2 Mixed) enables and keeps value."
+            },
+            {
+              "name": "ciphersuite_a",
+              "label": "WPA Cipher Suite AES",
+              "type": "hidden",
+              "default": "",
+              "notes": "Custom clickable div .WPA_mode .justhover[value='ciphersuite_a'] (text AES) sets hidden '1'/'0'. Disabled and forced '0' for security_method 2 (WPA); for method 6 required to be 1 unless ciphersuite_t=1 (validation LANG_WPA_CIPHER_SUITE_CAN_NOT_BE_EMPTY)."
+            },
+            {
+              "name": "wpa2ciphersuite_t",
+              "label": "WPA2 Cipher Suite TKIP",
+              "type": "hidden",
+              "default": "",
+              "notes": "Custom clickable div .WPA2_mode .justhover[value='wpa2ciphersuite_t'] (text TKIP) sets hidden '1'/'0'. For security_method 4 (WPA2) disabled and forced '0'; method 6 enabled; validation requires wpa2ciphersuite_a=1 or wpa2ciphersuite_t=1 (LANG_WPA2_CIPHER_SUITE_CAN_NOT_BE_EMPTY)."
+            },
+            {
+              "name": "wpa2ciphersuite_a",
+              "label": "WPA2 Cipher Suite AES",
+              "type": "hidden",
+              "default": "",
+              "notes": "Custom clickable div .WPA2_mode .justhover[value='wpa2ciphersuite_a'] (text AES) sets hidden '1'/'0'. For security_method 4 forced '1'. QUIRK: validation for security_method 16/20 (WPA3) checks wpa2ciphersuite_a=='1' (not wpa3ciphersuite_a), warning selector .WPA3_mode."
+            },
+            {
+              "name": "wpa3ciphersuite_a",
+              "label": "WPA3 Cipher Suite AES",
+              "type": "hidden",
+              "default": "",
+              "notes": "Custom clickable div .WPA3_mode .justhover[value='wpa3ciphersuite_a'] (text AES) sets hidden '1'/'0'. For security_method 16/20 forced '1' when selecting method or SSID."
+            },
+            {
+              "name": "pskFormat",
+              "label": "Pre-Shared Key Format",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Passphrase"
+                },
+                {
+                  "value": "1",
+                  "label": "HEX (64 characters)"
+                }
+              ],
+              "notes": "Hidden input name=pskFormat. Shown for wpaAuth=2 with methods 2/4/6; hidden/forced '0' for methods 16/20."
+            },
+            {
+              "name": "pskValue",
+              "label": "Pre-Shared Key",
+              "type": "password",
+              "constraints": "pskFormat=0: 8-63 chars and must pass sji_checkWifiPsk (letters, digits and . : - _ space / @ ! ~ # $ % ^ * ( ) + ? \\ | { } [ ] ; ' \" , < > ` allowed; rejects & = etc.). pskFormat=1: exactly 64 hex characters (length==64 only checked).",
+              "notes": "Input id B_pskValue, name=pskValue, maxlength 64; also label 'Pre-Shared Key'. Validated when method not 0/1 and wpaAuth=2."
+            },
+            {
+              "name": "wepKeyLen",
+              "label": "Key Length (WEP 802.1x)",
+              "type": "select",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "64-bit"
+                },
+                {
+                  "value": "2",
+                  "label": "128-bit"
+                }
+              ],
+              "notes": "Hidden input name=wepKeyLen. Shown only for security_method=1 (WEP) when use1x=1 (with RADIUS fields); hidden otherwise."
+            },
+            {
+              "name": "radiusIP",
+              "label": "RADIUS Server IP Address",
+              "type": "text",
+              "constraints": "maxlength 15; non-empty valid IPv4 host for RADIUS (checkHostIP with checkEmpty=1: validateKey, not loopback, first octet 1-223, last octet 0-254)",
+              "notes": "Input id B_radiusIP, name=radiusIP."
+            },
+            {
+              "name": "radiusPort",
+              "label": "RADIUS Server Port",
+              "type": "text",
+              "constraints": "maxlength 5; digits only; code checks range 0-65535 (sji_checkdigitrange(...,0,65535)) although warning label mentions 1-65535",
+              "notes": "Input id B_radiusPort, name=radiusPort."
+            },
+            {
+              "name": "radiusPass",
+              "label": "RADIUS Server Password",
+              "type": "password",
+              "constraints": "maxlength 64",
+              "notes": "Input id B_radiusPass, name=radiusPass. Not validated client-side."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded band selector."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id 5G_SECURITY_CONFIG_FORM. Submit id 5G_SECURITY_CONFIG_SUBMIT after CHECK_5G_SEC (identical rules to 2.4G: WEP key length, RADIUS IP/port, PSK 8-63+allowed chars or 64 hex, WPA/WPA2 cipher requirements, WPA3 quirk checking wpa2ciphersuite_a=='1' with .WPA3_mode warning). Default ajaxForm success handling (no refresh cb): 'success' -> hide waiting, FMask_init, MyAlert LANG_SUBMIT_SUCCESS; else fail alert/log."
+        },
+        {
+          "id": "multiple_bssid_5g",
+          "title": "5G WLAN Multiple BSSID Settings (Multi-AP)",
+          "action": "boaform/getASPdata/formWlanMultipleAP",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "wl_disable1",
+              "label": "AP-1 Disable WLAN Interface",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_AP1_Enable backed by hidden input wl_disable1 ('0'/'1'). Note 0 = enabled, 1 = disabled; validation requires SSID1 non-empty/legal when wl_disable1=='0'. AP tab button #5g_AP_1 shows/hides the AP-1 div and reveals submit."
+            },
+            {
+              "name": "wl_band1",
+              "label": "AP-1 Band",
+              "type": "select",
+              "options": [],
+              "notes": "Menu row id 5g_AP1_Band, hidden input name=wl_band1. Options from GET getASPdata/band_init_5G via wl_band_init(). Options are not hardcoded at runtime: band_init() calls OneForAll('getASPdata/band_init_5G') on every render and builds options as [responseKey, responseValue] from key=value lines. Commented-out fallback in source: 3=5 GHz (A), 7=5 GHz (N), 11=5 GHz (A+N), 63=5 GHz (AC), 71=5 GHz (N+AC), 75=5 GHz (A+N+AC). Click handler also recognizes 127,191,199,203."
+            },
+            {
+              "name": "wl_ssid1",
+              "label": "AP-1 SSID",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 32; if wl_disable1=='0' non-empty and must not contain '/', '<', '>', '='",
+              "notes": "Input id 5g_AP1_SSID, name=wl_ssid1. Validated by check_Multi_SSID_setting; on error auto-clicks AP tab."
+            },
+            {
+              "name": "TxRate1",
+              "label": "AP-1 Data Rate",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto (LANG_AUTO)"
+                },
+                {
+                  "value": "5",
+                  "label": "6M"
+                },
+                {
+                  "value": "6",
+                  "label": "9M"
+                },
+                {
+                  "value": "7",
+                  "label": "12M"
+                },
+                {
+                  "value": "8",
+                  "label": "18M"
+                },
+                {
+                  "value": "9",
+                  "label": "24M"
+                },
+                {
+                  "value": "10",
+                  "label": "36M"
+                },
+                {
+                  "value": "11",
+                  "label": "48M"
+                },
+                {
+                  "value": "12",
+                  "label": "54M"
+                },
+                {
+                  "value": "13",
+                  "label": "MCS0"
+                },
+                {
+                  "value": "14",
+                  "label": "MCS1"
+                },
+                {
+                  "value": "15",
+                  "label": "MCS2"
+                },
+                {
+                  "value": "16",
+                  "label": "MCS3"
+                },
+                {
+                  "value": "17",
+                  "label": "MCS4"
+                },
+                {
+                  "value": "18",
+                  "label": "MCS5"
+                },
+                {
+                  "value": "19",
+                  "label": "MCS6"
+                },
+                {
+                  "value": "20",
+                  "label": "MCS7"
+                },
+                {
+                  "value": "21",
+                  "label": "MCS8"
+                },
+                {
+                  "value": "22",
+                  "label": "MCS9"
+                },
+                {
+                  "value": "23",
+                  "label": "MCS10"
+                },
+                {
+                  "value": "24",
+                  "label": "MCS11"
+                },
+                {
+                  "value": "25",
+                  "label": "MCS12"
+                },
+                {
+                  "value": "26",
+                  "label": "MCS13"
+                },
+                {
+                  "value": "27",
+                  "label": "MCS14"
+                },
+                {
+                  "value": "28",
+                  "label": "MCS15"
+                },
+                {
+                  "value": "29",
+                  "label": "MCS16"
+                },
+                {
+                  "value": "30",
+                  "label": "MCS17"
+                },
+                {
+                  "value": "31",
+                  "label": "MCS18"
+                },
+                {
+                  "value": "32",
+                  "label": "MCS19"
+                },
+                {
+                  "value": "33",
+                  "label": "MCS20"
+                },
+                {
+                  "value": "34",
+                  "label": "MCS21"
+                },
+                {
+                  "value": "35",
+                  "label": "MCS22"
+                },
+                {
+                  "value": "36",
+                  "label": "MCS23"
+                },
+                {
+                  "value": "37",
+                  "label": "NSS1-MCS0"
+                },
+                {
+                  "value": "38",
+                  "label": "NSS1-MCS1"
+                },
+                {
+                  "value": "39",
+                  "label": "NSS1-MCS2"
+                },
+                {
+                  "value": "40",
+                  "label": "NSS1-MCS3"
+                },
+                {
+                  "value": "41",
+                  "label": "NSS1-MCS4"
+                },
+                {
+                  "value": "42",
+                  "label": "NSS1-MCS5"
+                },
+                {
+                  "value": "43",
+                  "label": "NSS1-MCS6"
+                },
+                {
+                  "value": "44",
+                  "label": "NSS1-MCS7"
+                },
+                {
+                  "value": "45",
+                  "label": "NSS1-MCS8"
+                },
+                {
+                  "value": "46",
+                  "label": "NSS1-MCS9"
+                },
+                {
+                  "value": "47",
+                  "label": "NSS2-MCS0"
+                },
+                {
+                  "value": "48",
+                  "label": "NSS2-MCS1"
+                },
+                {
+                  "value": "49",
+                  "label": "NSS2-MCS2"
+                },
+                {
+                  "value": "50",
+                  "label": "NSS2-MCS3"
+                },
+                {
+                  "value": "51",
+                  "label": "NSS2-MCS4"
+                },
+                {
+                  "value": "52",
+                  "label": "NSS2-MCS5"
+                },
+                {
+                  "value": "53",
+                  "label": "NSS2-MCS6"
+                },
+                {
+                  "value": "54",
+                  "label": "NSS2-MCS7"
+                },
+                {
+                  "value": "55",
+                  "label": "NSS2-MCS8"
+                },
+                {
+                  "value": "56",
+                  "label": "NSS2-MCS9"
+                }
+              ],
+              "notes": "Menu row id 5g_AP1_data_rate, hidden input name=TxRate1. Options filtered by band selection via Rate_dropmenu_init() on #MULTI_AP_PAGE_ROW click: parses text between '(' and ')' in #5g_AP1_Band_Link; Rate_A=5-12, Rate_N=13-28, Rate_AC=29-56 (A+N, N+AC, A+N+AC combinations). Value 0 (Auto) always shown."
+            },
+            {
+              "name": "wl_hide_ssid1",
+              "label": "AP-1 Cancel Broadcast",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_AP1_Broadcast_SSID backed by hidden input wl_hide_ssid1 ('0'/'1')."
+            },
+            {
+              "name": "wl_access1",
+              "label": "AP-1 Block Relay",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_AP1_Block_Relay backed by hidden input wl_access1 ('0'/'1')."
+            },
+            {
+              "name": "wl_disable2",
+              "label": "AP-2 Disable WLAN Interface",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_AP2_Enable backed by hidden input wl_disable2 ('0'/'1'). Note 0 = enabled, 1 = disabled; validation requires SSID2 non-empty/legal when wl_disable2=='0'. AP tab button #5g_AP_2 shows/hides the AP-2 div and reveals submit."
+            },
+            {
+              "name": "wl_band2",
+              "label": "AP-2 Band",
+              "type": "select",
+              "options": [],
+              "notes": "Menu row id 5g_AP2_Band, hidden input name=wl_band2. Options from GET getASPdata/band_init_5G via wl_band_init(). Options are not hardcoded at runtime: band_init() calls OneForAll('getASPdata/band_init_5G') on every render and builds options as [responseKey, responseValue] from key=value lines. Commented-out fallback in source: 3=5 GHz (A), 7=5 GHz (N), 11=5 GHz (A+N), 63=5 GHz (AC), 71=5 GHz (N+AC), 75=5 GHz (A+N+AC). Click handler also recognizes 127,191,199,203."
+            },
+            {
+              "name": "wl_ssid2",
+              "label": "AP-2 SSID",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 32; if wl_disable2=='0' non-empty and must not contain '/', '<', '>', '='",
+              "notes": "Input id 5g_AP2_SSID, name=wl_ssid2. Validated by check_Multi_SSID_setting; on error auto-clicks AP tab."
+            },
+            {
+              "name": "TxRate2",
+              "label": "AP-2 Data Rate",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto (LANG_AUTO)"
+                },
+                {
+                  "value": "5",
+                  "label": "6M"
+                },
+                {
+                  "value": "6",
+                  "label": "9M"
+                },
+                {
+                  "value": "7",
+                  "label": "12M"
+                },
+                {
+                  "value": "8",
+                  "label": "18M"
+                },
+                {
+                  "value": "9",
+                  "label": "24M"
+                },
+                {
+                  "value": "10",
+                  "label": "36M"
+                },
+                {
+                  "value": "11",
+                  "label": "48M"
+                },
+                {
+                  "value": "12",
+                  "label": "54M"
+                },
+                {
+                  "value": "13",
+                  "label": "MCS0"
+                },
+                {
+                  "value": "14",
+                  "label": "MCS1"
+                },
+                {
+                  "value": "15",
+                  "label": "MCS2"
+                },
+                {
+                  "value": "16",
+                  "label": "MCS3"
+                },
+                {
+                  "value": "17",
+                  "label": "MCS4"
+                },
+                {
+                  "value": "18",
+                  "label": "MCS5"
+                },
+                {
+                  "value": "19",
+                  "label": "MCS6"
+                },
+                {
+                  "value": "20",
+                  "label": "MCS7"
+                },
+                {
+                  "value": "21",
+                  "label": "MCS8"
+                },
+                {
+                  "value": "22",
+                  "label": "MCS9"
+                },
+                {
+                  "value": "23",
+                  "label": "MCS10"
+                },
+                {
+                  "value": "24",
+                  "label": "MCS11"
+                },
+                {
+                  "value": "25",
+                  "label": "MCS12"
+                },
+                {
+                  "value": "26",
+                  "label": "MCS13"
+                },
+                {
+                  "value": "27",
+                  "label": "MCS14"
+                },
+                {
+                  "value": "28",
+                  "label": "MCS15"
+                },
+                {
+                  "value": "29",
+                  "label": "MCS16"
+                },
+                {
+                  "value": "30",
+                  "label": "MCS17"
+                },
+                {
+                  "value": "31",
+                  "label": "MCS18"
+                },
+                {
+                  "value": "32",
+                  "label": "MCS19"
+                },
+                {
+                  "value": "33",
+                  "label": "MCS20"
+                },
+                {
+                  "value": "34",
+                  "label": "MCS21"
+                },
+                {
+                  "value": "35",
+                  "label": "MCS22"
+                },
+                {
+                  "value": "36",
+                  "label": "MCS23"
+                },
+                {
+                  "value": "37",
+                  "label": "NSS1-MCS0"
+                },
+                {
+                  "value": "38",
+                  "label": "NSS1-MCS1"
+                },
+                {
+                  "value": "39",
+                  "label": "NSS1-MCS2"
+                },
+                {
+                  "value": "40",
+                  "label": "NSS1-MCS3"
+                },
+                {
+                  "value": "41",
+                  "label": "NSS1-MCS4"
+                },
+                {
+                  "value": "42",
+                  "label": "NSS1-MCS5"
+                },
+                {
+                  "value": "43",
+                  "label": "NSS1-MCS6"
+                },
+                {
+                  "value": "44",
+                  "label": "NSS1-MCS7"
+                },
+                {
+                  "value": "45",
+                  "label": "NSS1-MCS8"
+                },
+                {
+                  "value": "46",
+                  "label": "NSS1-MCS9"
+                },
+                {
+                  "value": "47",
+                  "label": "NSS2-MCS0"
+                },
+                {
+                  "value": "48",
+                  "label": "NSS2-MCS1"
+                },
+                {
+                  "value": "49",
+                  "label": "NSS2-MCS2"
+                },
+                {
+                  "value": "50",
+                  "label": "NSS2-MCS3"
+                },
+                {
+                  "value": "51",
+                  "label": "NSS2-MCS4"
+                },
+                {
+                  "value": "52",
+                  "label": "NSS2-MCS5"
+                },
+                {
+                  "value": "53",
+                  "label": "NSS2-MCS6"
+                },
+                {
+                  "value": "54",
+                  "label": "NSS2-MCS7"
+                },
+                {
+                  "value": "55",
+                  "label": "NSS2-MCS8"
+                },
+                {
+                  "value": "56",
+                  "label": "NSS2-MCS9"
+                }
+              ],
+              "notes": "Menu row id 5g_AP2_data_rate, hidden input name=TxRate2. Options filtered by band selection via Rate_dropmenu_init() on #MULTI_AP_PAGE_ROW click: parses text between '(' and ')' in #5g_AP2_Band_Link; Rate_A=5-12, Rate_N=13-28, Rate_AC=29-56 (A+N, N+AC, A+N+AC combinations). Value 0 (Auto) always shown."
+            },
+            {
+              "name": "wl_hide_ssid2",
+              "label": "AP-2 Cancel Broadcast",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_AP2_Broadcast_SSID backed by hidden input wl_hide_ssid2 ('0'/'1')."
+            },
+            {
+              "name": "wl_access2",
+              "label": "AP-2 Block Relay",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_AP2_Block_Relay backed by hidden input wl_access2 ('0'/'1')."
+            },
+            {
+              "name": "wl_disable3",
+              "label": "AP-3 Disable WLAN Interface",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_AP3_Enable backed by hidden input wl_disable3 ('0'/'1'). Note 0 = enabled, 1 = disabled; validation requires SSID3 non-empty/legal when wl_disable3=='0'. AP tab button #5g_AP_3 shows/hides the AP-3 div and reveals submit."
+            },
+            {
+              "name": "wl_band3",
+              "label": "AP-3 Band",
+              "type": "select",
+              "options": [],
+              "notes": "Menu row id 5g_AP3_Band, hidden input name=wl_band3. Options from GET getASPdata/band_init_5G via wl_band_init(). Options are not hardcoded at runtime: band_init() calls OneForAll('getASPdata/band_init_5G') on every render and builds options as [responseKey, responseValue] from key=value lines. Commented-out fallback in source: 3=5 GHz (A), 7=5 GHz (N), 11=5 GHz (A+N), 63=5 GHz (AC), 71=5 GHz (N+AC), 75=5 GHz (A+N+AC). Click handler also recognizes 127,191,199,203."
+            },
+            {
+              "name": "wl_ssid3",
+              "label": "AP-3 SSID",
+              "type": "text",
+              "required": false,
+              "constraints": "maxlength 32; if wl_disable3=='0' non-empty and must not contain '/', '<', '>', '='",
+              "notes": "Input id 5g_AP3_SSID, name=wl_ssid3. Validated by check_Multi_SSID_setting; on error auto-clicks AP tab."
+            },
+            {
+              "name": "TxRate3",
+              "label": "AP-3 Data Rate",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto (LANG_AUTO)"
+                },
+                {
+                  "value": "5",
+                  "label": "6M"
+                },
+                {
+                  "value": "6",
+                  "label": "9M"
+                },
+                {
+                  "value": "7",
+                  "label": "12M"
+                },
+                {
+                  "value": "8",
+                  "label": "18M"
+                },
+                {
+                  "value": "9",
+                  "label": "24M"
+                },
+                {
+                  "value": "10",
+                  "label": "36M"
+                },
+                {
+                  "value": "11",
+                  "label": "48M"
+                },
+                {
+                  "value": "12",
+                  "label": "54M"
+                },
+                {
+                  "value": "13",
+                  "label": "MCS0"
+                },
+                {
+                  "value": "14",
+                  "label": "MCS1"
+                },
+                {
+                  "value": "15",
+                  "label": "MCS2"
+                },
+                {
+                  "value": "16",
+                  "label": "MCS3"
+                },
+                {
+                  "value": "17",
+                  "label": "MCS4"
+                },
+                {
+                  "value": "18",
+                  "label": "MCS5"
+                },
+                {
+                  "value": "19",
+                  "label": "MCS6"
+                },
+                {
+                  "value": "20",
+                  "label": "MCS7"
+                },
+                {
+                  "value": "21",
+                  "label": "MCS8"
+                },
+                {
+                  "value": "22",
+                  "label": "MCS9"
+                },
+                {
+                  "value": "23",
+                  "label": "MCS10"
+                },
+                {
+                  "value": "24",
+                  "label": "MCS11"
+                },
+                {
+                  "value": "25",
+                  "label": "MCS12"
+                },
+                {
+                  "value": "26",
+                  "label": "MCS13"
+                },
+                {
+                  "value": "27",
+                  "label": "MCS14"
+                },
+                {
+                  "value": "28",
+                  "label": "MCS15"
+                },
+                {
+                  "value": "29",
+                  "label": "MCS16"
+                },
+                {
+                  "value": "30",
+                  "label": "MCS17"
+                },
+                {
+                  "value": "31",
+                  "label": "MCS18"
+                },
+                {
+                  "value": "32",
+                  "label": "MCS19"
+                },
+                {
+                  "value": "33",
+                  "label": "MCS20"
+                },
+                {
+                  "value": "34",
+                  "label": "MCS21"
+                },
+                {
+                  "value": "35",
+                  "label": "MCS22"
+                },
+                {
+                  "value": "36",
+                  "label": "MCS23"
+                },
+                {
+                  "value": "37",
+                  "label": "NSS1-MCS0"
+                },
+                {
+                  "value": "38",
+                  "label": "NSS1-MCS1"
+                },
+                {
+                  "value": "39",
+                  "label": "NSS1-MCS2"
+                },
+                {
+                  "value": "40",
+                  "label": "NSS1-MCS3"
+                },
+                {
+                  "value": "41",
+                  "label": "NSS1-MCS4"
+                },
+                {
+                  "value": "42",
+                  "label": "NSS1-MCS5"
+                },
+                {
+                  "value": "43",
+                  "label": "NSS1-MCS6"
+                },
+                {
+                  "value": "44",
+                  "label": "NSS1-MCS7"
+                },
+                {
+                  "value": "45",
+                  "label": "NSS1-MCS8"
+                },
+                {
+                  "value": "46",
+                  "label": "NSS1-MCS9"
+                },
+                {
+                  "value": "47",
+                  "label": "NSS2-MCS0"
+                },
+                {
+                  "value": "48",
+                  "label": "NSS2-MCS1"
+                },
+                {
+                  "value": "49",
+                  "label": "NSS2-MCS2"
+                },
+                {
+                  "value": "50",
+                  "label": "NSS2-MCS3"
+                },
+                {
+                  "value": "51",
+                  "label": "NSS2-MCS4"
+                },
+                {
+                  "value": "52",
+                  "label": "NSS2-MCS5"
+                },
+                {
+                  "value": "53",
+                  "label": "NSS2-MCS6"
+                },
+                {
+                  "value": "54",
+                  "label": "NSS2-MCS7"
+                },
+                {
+                  "value": "55",
+                  "label": "NSS2-MCS8"
+                },
+                {
+                  "value": "56",
+                  "label": "NSS2-MCS9"
+                }
+              ],
+              "notes": "Menu row id 5g_AP3_data_rate, hidden input name=TxRate3. Options filtered by band selection via Rate_dropmenu_init() on #MULTI_AP_PAGE_ROW click: parses text between '(' and ')' in #5g_AP3_Band_Link; Rate_A=5-12, Rate_N=13-28, Rate_AC=29-56 (A+N, N+AC, A+N+AC combinations). Value 0 (Auto) always shown."
+            },
+            {
+              "name": "wl_hide_ssid3",
+              "label": "AP-3 Cancel Broadcast",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_AP3_Broadcast_SSID backed by hidden input wl_hide_ssid3 ('0'/'1')."
+            },
+            {
+              "name": "wl_access3",
+              "label": "AP-3 Block Relay",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_AP3_Block_Relay backed by hidden input wl_access3 ('0'/'1')."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded in appended HTML inside Multi_AP_form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id Multi_AP_form action=formWlanMultipleAP. AP sections #5g_AP1_setting_div/#5g_AP2_setting_div/#5g_AP3_setting_div; tab buttons #5g_AP_1/2/3; submit #Multi_AP_Submit. AP3 is not removed for CF_WLAN_SSID_VIRTUAL on 5G (unlike 2.4G). check_Multi_SSID_setting validates enabled AP SSIDs (wl_disableN=='0' => non-empty, no / < > =). Success cb basic_config_success_refresh() re-GETs all data incl Easy Mesh."
+        },
+        {
+          "id": "advanced_wlan_5g",
+          "title": "5G Advanced",
+          "action": "boaform/getASPdata/formAdvanceSetup",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "fragThreshold",
+              "label": "Fragment Threshold",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 4; decimal digits only; integer 256-2346",
+              "notes": "Input id 5g_fragThreshold, name=fragThreshold. check_Adv_Config: checkDigit==0 warns LANG_INVALID_VALUE_IT_SHOULD_BE_IN_DECIMAL_NUMBER_0_9; empty or <256 or >2346 warns LANG_INVALID_VALUE_OF_FRAGMENT_THRESHOLD_INPUT_VALUE_SHOULD_BE_BETWEEN_256_2346_IN_DECIMAL."
+            },
+            {
+              "name": "rtsThreshold",
+              "label": "RTS Threshold",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 4; decimal digits only; integer 0-2347",
+              "notes": "Input id 5g_rtsThreshold, name=rtsThreshold. check_Adv_Config checks digits, non-empty, num<=2347 (LANG_INVALID_VALUE_OF_RTS_THRESHOLD_INPUT_VALUE_SHOULD_BE_BETWEEN_0_2347_IN_DECIMAL)."
+            },
+            {
+              "name": "beaconInterval",
+              "label": "Beacon Interval",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 4; decimal digits only; integer 20-1024",
+              "notes": "Input id 5g_beaconInterval, name=beaconInterval. check_Adv_Config checks digits, non-empty, 20<=num<=1024 (LANG_INVALID_VALUE_OF_BEACON_INTERVAL_INPUT_VALUE_SHOULD_BE_BETWEEN_20_1024_IN_DECIMAL)."
+            },
+            {
+              "name": "txRate",
+              "label": "Data Rate",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Auto (LANG_AUTO)"
+                },
+                {
+                  "value": "5",
+                  "label": "6M"
+                },
+                {
+                  "value": "6",
+                  "label": "9M"
+                },
+                {
+                  "value": "7",
+                  "label": "12M"
+                },
+                {
+                  "value": "8",
+                  "label": "18M"
+                },
+                {
+                  "value": "9",
+                  "label": "24M"
+                },
+                {
+                  "value": "10",
+                  "label": "36M"
+                },
+                {
+                  "value": "11",
+                  "label": "48M"
+                },
+                {
+                  "value": "12",
+                  "label": "54M"
+                },
+                {
+                  "value": "13",
+                  "label": "MCS0"
+                },
+                {
+                  "value": "14",
+                  "label": "MCS1"
+                },
+                {
+                  "value": "15",
+                  "label": "MCS2"
+                },
+                {
+                  "value": "16",
+                  "label": "MCS3"
+                },
+                {
+                  "value": "17",
+                  "label": "MCS4"
+                },
+                {
+                  "value": "18",
+                  "label": "MCS5"
+                },
+                {
+                  "value": "19",
+                  "label": "MCS6"
+                },
+                {
+                  "value": "20",
+                  "label": "MCS7"
+                },
+                {
+                  "value": "21",
+                  "label": "MCS8"
+                },
+                {
+                  "value": "22",
+                  "label": "MCS9"
+                },
+                {
+                  "value": "23",
+                  "label": "MCS10"
+                },
+                {
+                  "value": "24",
+                  "label": "MCS11"
+                },
+                {
+                  "value": "25",
+                  "label": "MCS12"
+                },
+                {
+                  "value": "26",
+                  "label": "MCS13"
+                },
+                {
+                  "value": "27",
+                  "label": "MCS14"
+                },
+                {
+                  "value": "28",
+                  "label": "MCS15"
+                },
+                {
+                  "value": "29",
+                  "label": "MCS16"
+                },
+                {
+                  "value": "30",
+                  "label": "MCS17"
+                },
+                {
+                  "value": "31",
+                  "label": "MCS18"
+                },
+                {
+                  "value": "32",
+                  "label": "MCS19"
+                },
+                {
+                  "value": "33",
+                  "label": "MCS20"
+                },
+                {
+                  "value": "34",
+                  "label": "MCS21"
+                },
+                {
+                  "value": "35",
+                  "label": "MCS22"
+                },
+                {
+                  "value": "36",
+                  "label": "MCS23"
+                },
+                {
+                  "value": "37",
+                  "label": "NSS1-MCS0"
+                },
+                {
+                  "value": "38",
+                  "label": "NSS1-MCS1"
+                },
+                {
+                  "value": "39",
+                  "label": "NSS1-MCS2"
+                },
+                {
+                  "value": "40",
+                  "label": "NSS1-MCS3"
+                },
+                {
+                  "value": "41",
+                  "label": "NSS1-MCS4"
+                },
+                {
+                  "value": "42",
+                  "label": "NSS1-MCS5"
+                },
+                {
+                  "value": "43",
+                  "label": "NSS1-MCS6"
+                },
+                {
+                  "value": "44",
+                  "label": "NSS1-MCS7"
+                },
+                {
+                  "value": "45",
+                  "label": "NSS1-MCS8"
+                },
+                {
+                  "value": "46",
+                  "label": "NSS1-MCS9"
+                },
+                {
+                  "value": "47",
+                  "label": "NSS2-MCS0"
+                },
+                {
+                  "value": "48",
+                  "label": "NSS2-MCS1"
+                },
+                {
+                  "value": "49",
+                  "label": "NSS2-MCS2"
+                },
+                {
+                  "value": "50",
+                  "label": "NSS2-MCS3"
+                },
+                {
+                  "value": "51",
+                  "label": "NSS2-MCS4"
+                },
+                {
+                  "value": "52",
+                  "label": "NSS2-MCS5"
+                },
+                {
+                  "value": "53",
+                  "label": "NSS2-MCS6"
+                },
+                {
+                  "value": "54",
+                  "label": "NSS2-MCS7"
+                },
+                {
+                  "value": "55",
+                  "label": "NSS2-MCS8"
+                },
+                {
+                  "value": "56",
+                  "label": "NSS2-MCS9"
+                }
+              ],
+              "notes": "Menu row id 5g_Adv_data_rate, hidden input name=txRate. Options filtered by band text from #B_band_Link via Adv_Rate_dropmenu_init() bound on #5g_Adv_data_rate_Link click: parses mode string; A=5-12,N=13-28,AC=29-56; A+N=>Rate_A+Rate_N, N+AC=>Rate_N+Rate_AC, others A+N+AC. Value 0 Auto always shown."
+            },
+            {
+              "name": "preamble",
+              "label": "Preamble Type",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Long Preamble"
+                },
+                {
+                  "value": "1",
+                  "label": "Short Preamble"
+                }
+              ],
+              "notes": "Hidden input name=preamble."
+            },
+            {
+              "name": "protection",
+              "label": "Protection",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_protection backed by hidden input protection ('0'/'1')."
+            },
+            {
+              "name": "aggregation",
+              "label": "Aggregation",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_aggregation backed by hidden input aggregation ('0'/'1')."
+            },
+            {
+              "name": "shortGI0",
+              "label": "Short GI",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_shortGI0 backed by hidden input shortGI0 ('0'/'1')."
+            },
+            {
+              "name": "dot11kEnabled",
+              "label": "802.11k Support",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_dot11kEnabled backed by hidden input dot11kEnabled ('0'/'1'). #ADV_CONFIG_PAGE_ROW click handler shows dot11vEnabled row only if dot11kEnabled=='1'."
+            },
+            {
+              "name": "dot11vEnabled",
+              "label": "802.11v Support",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_dot11vEnabled backed by hidden input dot11vEnabled ('0'/'1'). Row hidden unless input[name=dot11kEnabled] value=='1' on #ADV_CONFIG_PAGE_ROW click."
+            },
+            {
+              "name": "dot11rEnabled",
+              "label": "802.11r Support",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #5g_dot11rEnabled backed by hidden input dot11rEnabled ('0'/'1')."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded band selector."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id 5g_Adv_Config_form action=formAdvanceSetup. Submit id 5g_Adv_Config_submit after check_Adv_Config. Success cb ADV_CONFIG_after_success() re-GETs Wlan_Adv_Data_init_5G and reapplies; default ajaxForm success alert + FMask_init."
+        },
+        {
+          "id": "wps_disable_5g",
+          "title": "WPS Settings - Disable WPS toggle",
+          "action": "boaform/getASPdata/formWsc",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "disableWPS",
+              "label": "Disable WPS",
+              "type": "hidden",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "WPS enabled (checkbox unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "Disable WPS (checkbox checked)"
+                }
+              ],
+              "notes": "Raw hidden input name=disableWPS (no value attribute; filled from GET WPS_Page_init_5G via set_obj_data_to_html). Visible control is unnamed checkbox #5g_disable_WPS inside .switch-3d; Auto_Page_generate base_control_js_generate attaches click handler setting hidden disableWPS to '1' when checked / '0' when unchecked. QUIRK: set_obj_data_to_html sets hidden input only and does not sync checkbox visual state."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded in raw form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Raw HTML form id=5g_disable_WPS_form name=formWsc action=/boaform/getASPdata/formWsc method=POST. Triggered by clicking checkbox #5g_disable_WPS: setTimeout 50ms shows #waiting_animation, sets $.ajaxSettings.async=true and calls $(form).submit() which is intercepted by jquery.form ajaxForm. Response: exact 'success' hides waiting animation; anything else hides waiting and swal(LANG_ERROR, LANG_CONFIG+LANG_ERROR, warning). Callback calls FMask_init() to refresh csrfMask. Also #WPS_PAGE_ROW click handler hides/shows the Start PBC and Start PIN subforms depending on $(\"input[name='disableWPS']\").val()=='1'."
+        },
+        {
+          "id": "wps_pbc_5g",
+          "title": "WPS Settings - Start PBC",
+          "action": "boaform/getASPdata/formWsc",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "localPin",
+              "label": "Self PIN Number",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 8 (input); PIN validation accepts 4 or 8 numeric digits; 8-digit PIN must pass WPS checksum (3,1,3,1,3,1,3,1 weighted sum mod 10 == 0)",
+              "notes": "Input id 5g_Local_PIN name=localPin. Prefilled from GET WPS_Page_init_5G response key localPin. Clicking icon #refresh_local_pin generates random 7-digit number whose first digit is non-zero plus compute_pin_checksum() as 8th digit and writes it into every input[name='localPin'] (pure JS, no HTTP)."
+            },
+            {
+              "name": "triggerPBC",
+              "label": "Trigger PBC",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded hidden marker selecting PBC action on formWsc."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded in raw form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Raw HTML form id=5g_Start_PBC_form name=formWsc action=/boaform/getASPdata/formWsc method=POST. Button #5g_Start_PBC_submit click validates check_pin_input('#5g_Local_PIN') (check_pin_code: length must be 4 or 8 -> error1; all digits -> error2; 8-digit checksum -> error3), then shows waiting animation and submits via ajaxForm. Response: exact 'startPBC' hides waiting and swal(LANG_START_PBC_MSG); else swal(LANG_ERROR, LANG_CONFIG+LANG_ERROR, warning). Callback calls FMask_init()."
+        },
+        {
+          "id": "wps_pin_5g",
+          "title": "WPS Settings - Start PIN",
+          "action": "boaform/getASPdata/formWsc",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "peerPin",
+              "label": "Client PIN Number",
+              "type": "text",
+              "required": true,
+              "constraints": "maxlength 8 (input); PIN validation accepts 4 or 8 numeric digits; 8-digit PIN must pass WPS checksum",
+              "notes": "Input id 5g_Client_PIN name=peerPin. Entered by user (not prefilled; set_obj_data_to_html(WLAN_WPS_DATA) only fills matching keys if present)."
+            },
+            {
+              "name": "setPIN",
+              "label": "Set PIN",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded hidden marker selecting PIN action on formWsc."
+            },
+            {
+              "name": "wlan_idx",
+              "label": "WLAN index",
+              "type": "hidden",
+              "default": "1",
+              "notes": "Hardcoded in raw form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Raw HTML form id=5g_Start_PIN_form name=formWsc action=/boaform/getASPdata/formWsc method=POST. Button #5g_Start_PIN_submit click validates check_pin_input('#5g_Client_PIN'), shows waiting animation and submits via ajaxForm. Response: exact 'StartPIN' hides waiting and swal(LANG_START_PIN_MSG); else swal(LANG_ERROR, LANG_CONFIG+LANG_ERROR, warning). Callback calls FMask_init()."
+        },
+        {
+          "id": "easymesh_config_5g",
+          "title": "Easy Mesh Config",
+          "action": "boaform/getASPdata/formMultiAP",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "device_name_text",
+              "label": "Device Name",
+              "type": "text",
+              "required": true,
+              "constraints": "non-empty; must pass illegal_char_check (/[<>&\\\\=]/ must be false)",
+              "notes": "Input id EM_Device_name, name=device_name_text. No maxlength argument in row definition, so generated HTML has maxlength='undefined'. Validation message LANG_WLAN_EASY_MESH_DEVICE_NAME_CANNOT_BE_EMPTY / LANG_ILLEGAL_CHARACTER."
+            },
+            {
+              "name": "role",
+              "label": "Controller Mode Enable",
+              "type": "checkbox",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "notes": "Switch #control_mode_switch backed by hidden input role ('0'/'1'; header switch_std=2). Visibility driven by WLAN_ESM_DATA.vsolmesh: if vsolmesh parseInt is 0/falsy, role row shown and mesh_role row hidden; if truthy, role row hidden and mesh_role row shown. When role=='1' and dot11kEnabled is 0, EM_PAGE_CHECK shows confirmation warning and sets needEnable11kv='1' then re-clicks submit; when role=='1' and VAP1 enabled (WLAN_MULTI_AP_DATA.wl_disable1==0), shows VAP1 auto-managed warning and sets accept_vert_ssid_control='1' then re-clicks submit."
+            },
+            {
+              "name": "mesh_role",
+              "label": "ControllerMode (Controller + Mode)",
+              "type": "select",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Controller"
+                },
+                {
+                  "value": "2",
+                  "label": "Agent"
+                }
+              ],
+              "notes": "Menu id EM_mode, hidden input name=mesh_role. Row shown only when vsolmesh from get_ESM_Page_data is truthy. When value '2' (Agent), waninf row is shown; #EM_Config_row click handler also toggles waninf row visibility based on mesh_role value."
+            },
+            {
+              "name": "waninf",
+              "label": "WAN Interface",
+              "type": "select",
+              "options": [],
+              "notes": "Menu id B_waninf, hidden input name=waninf. Options from interface_menu_init(): GET getASPdata/get_ALL_wan_interface_name values as [value,value], fallback [['1','None']] when response has no '='. Visibility: shown when vsolmesh truthy and mesh_role=='2' (Agent); hidden otherwise and toggled on #EM_Config_row click."
+            },
+            {
+              "name": "needEnable11kv",
+              "label": "Need enable 11kv flag (computed)",
+              "type": "hidden",
+              "default": "",
+              "notes": "COMPUTED / multi-step: EM_PAGE_CHECK checks !parseInt(WLAN_ADV_DATA.dot11kEnabled) && role=='1' && needEnable11kv!='1'; if so swal confirmation LANG_WLAN_EASY_MESH_11KV_ENABLE_WARNING_MESSAGE with buttons:true; on confirm sets needEnable11kv='1' and triggers $('#EM_Config_submit').click() (second POST includes needEnable11kv=1)."
+            },
+            {
+              "name": "accept_vert_ssid_control",
+              "label": "Accept VAP1 auto-manage flag (computed)",
+              "type": "hidden",
+              "default": "0",
+              "notes": "Multi-step confirmation flag: if !parseInt(WLAN_MULTI_AP_DATA.wl_disable1) && role=='1' && accept_vert_ssid_control=='0' -> swal LANG_WLAN_EASY_MESH_ALERT_VAP1_AUTO_MANAGED_MESSAGE; on confirm sets value '1' and triggers $('#EM_Config_submit').click() again."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "required": false,
+              "notes": "Injected by global FMask_init() (GET boaform/getASPdata/FMask) into every non-login form (existing input updated or hidden input appended). Re-injected after every ajaxForm callback."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id EM_Config_form action=/boaform/getASPdata/formMultiAP (NOTE endpoint name formMultiAP, distinct from formWlanMultipleAP used by Multi-AP form), method POST. Submit button id EM_Config_submit runs EM_PAGE_CHECK: device_name_text non-empty & illegal_char_check; 11k warning gate (role=='1', dot11k disabled, needEnable11kv!='1'); VAP1 warning gate (role=='1', VAP1 enabled, accept_vert_ssid_control=='0'); each warning is sweetalert buttons:true and on Continue sets hidden flag and re-clicks submit (re-entering validation with flag set). ajaxForm success cb basic_config_success_refresh() (re-GETs everything incl Easy_Mesh_INIT) plus default LANG_SUBMIT_SUCCESS alert; non-'success' alert/console."
+        }
+      ],
+      "notes": "Sidebar: [Network_5G_control.js, 0, '5G', 'net_5g'] in both Admin_Sidebar and User_Sidebar, under Network -> LANG_WLAN. Page builds basic/security/multi-AP/advanced/WPS/EasyMesh sections; document.ready calls BS_PAGE_INIT, SEC_PAGE_INIT, MULTI_AP_PAGE_INIT, ADV_PAGE_INIT, WPS_PAGE_INIT, Easy_Mesh_INIT, Cipher_suite_Click_init, Global_Click_Monitoring, clicks first .B_wpaSSID and row headers incl #EM_Config_row. FMask_init relies on global setTimeout 1000ms and callbacks. All switches submit '0'/'1' hidden inputs. Menu rows are custom dropdowns backed by hidden input names. Band steering link: sidebar also exposes Network_BandSteering_control.js id net_dual (admin+user); language_support page_custom removes Band Steering nav entry when g_page_attr.no_bandsteering (CF_WEB_BANDSTEERING_EN bit 0 == 0; custom_page.txt live has CF_WEB_BANDSTEERING_EN=0). Band steering page itself uses GET boaform/getASPdata/initBandSteeringPage and POST boaform/getASPdata/formBandSteering fields BandSteeringEn, wifi_name, wifi_password, thresholdHighRssi, thresholdLowRssi (+csrfMask). Page quirks: 5G channel menu options are filtered against regdomain-specific channel_list_5g*_dfs arrays (index = regdomain_demo value, 17 entries); chanwid/regdomain clicks set chan='20' even though option 20 is commented out; page_custom in language_support.js removes option value '4' from #B_chanwid_Table if !g_page_attr.no_wlan160M; 5G security handles WPA3 methods 16/20 via wpa3ciphersuite_a hidden field but validation tests wpa2ciphersuite_a; Easy Mesh form posts to formMultiAP not formWlanMultipleAP and its GET samples are empty. No captured sample responses for 5G init GETs exist in capture-files/live or capture-files/status-samples."
+    }
+  ]
+}

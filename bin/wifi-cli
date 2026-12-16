@@ -1,0 +1,8 @@
+#!/usr/bin/env python3
+import os, sys
+here = os.path.dirname(os.path.realpath(__file__))
+src = os.path.join(os.path.dirname(here), "src")
+if src not in sys.path:
+    sys.path.insert(0, src)
+from wifi_cli.cli import main
+sys.exit(main())

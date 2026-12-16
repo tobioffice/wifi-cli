@@ -1,0 +1,625 @@
+{
+  "group": "network misc",
+  "pages": [
+    {
+      "id": "net_client",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Network_ClientMangement_control.js",
+      "title": "Wifi Client",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/getWlanCliDetailInfo",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "amp_keyvalue",
+          "notes": "Called synchronously by getASPdata('getWlanCliDetailInfo') -> OneForAll GET /boaform/getASPdata/getWlanCliDetailInfo on page init and re-polled every 2000 ms by wlanCliListShow() (setTimeout loop). Response is newline-separated client records; each line is k=v pairs joined by '&' (fields used: host, ip, mac, upload_rate, download_rate, link_time, online, upload_limit, download_limit, ban, onTime, offTime). Live sample files live-samples/getWlanCliDetailInfo.txt and status-samples/getWlanCliDetailInfo.raw are empty (0 bytes); live-samples/wirelessClientList.txt is a different format/endpoint not used by this JS."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init(); fired by global_control load_js_page and setTimeout(FMask_init,1000), explicitly by configEvent() before opening the client config dialog, and after every ajaxForm response."
+        }
+      ],
+      "actions": [
+        {
+          "id": "client_config_update",
+          "title": "Configure client rate limits and internet ban (per-client popup)",
+          "action": "boaform/getASPdata/wlanCliDetailConfig",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "uploadLimit",
+              "label": "Upload rate limit",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "maxlength 6; placeholder '1 ~ 110000 unit:KB/s'; must match /^[0-9]+$/ (sji_checknum) and be <= 110000; 0 means unlimited per LANG_RATE_LIMIT_TIPS",
+              "notes": "Element id B_uploadLimit. Prefilled in configEvent() as parseInt(parseInt(tar['upload_limit'])/8) (converts device value believed Kbps to KB/s). Submitted as KB/s. Validation in configCheckFunc shows checkWarningT(..., LANG_NEED_INTEGER_IN_RANGE) and blocks submit on failure."
+            },
+            {
+              "name": "downloadLimit",
+              "label": "Download rate limit",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "maxlength 6; placeholder '1 ~ 110000 unit:KB/s'; must match /^[0-9]+$/ and be <= 110000; 0 means unlimited",
+              "notes": "Element id B_downloadLimit. Prefilled in configEvent() as parseInt(parseInt(tar['download_limit'])/8). Validated in configCheckFunc same as uploadLimit."
+            },
+            {
+              "name": "ban",
+              "label": "No surfing the Internet",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "OFF (allowed)"
+                },
+                {
+                  "value": "1",
+                  "label": "ON (blocked/banned)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "APG row ['switch','B_ban',label,'ban'] renders checkbox#B_ban.switch-input plus hidden input name='ban'; card declares switch std '2' so Page_switch_std=['0','1']. set_obj_data_to_html() pre-checks checkbox and sets hidden val from tar['ban'] (data=='0' -> unchecked val '0', else checked val '1'). This is the only per-client block action; no allow-list/whitelist or rename field exists."
+            },
+            {
+              "name": "mac",
+              "label": "Client MAC address",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Set in configEvent() to tar['mac'] of the clicked client row (row matched by comparing listData[i].mac.toUpperCase() to .macAddr text)."
+            },
+            {
+              "name": "onTime",
+              "label": "Schedule start time (disabled/commented out)",
+              "type": "hidden",
+              "default": "0",
+              "required": true,
+              "notes": "Hardcoded hidden 0. The time-limit scheduling UI (timeLimitSwitch, timeL0-L3) and its checkTimeSync GET are commented out in live JS; configCheckFunc does not modify onTime/offTime, so always submitted as 0."
+            },
+            {
+              "name": "offTime",
+              "label": "Schedule end time (disabled/commented out)",
+              "type": "hidden",
+              "default": "0",
+              "required": true,
+              "notes": "Hardcoded hidden 0; scheduling UI commented out in live JS; always submitted as 0."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by clicking a client row in #wirelessCliList having class justhover (online==1, or offline with no limits/time) or optionable (offline client with non-zero upload_limit/download_limit/onTime/offTime). Opens layer flow dialog id CONFIGPAGEROW titled '<host>&nbsp;&nbsp;&nbsp;<ip>' (width 400px, height 600px). Form id config_form with ajaxForm enabled (jquery.form); success/fail callbacks are after_action which closes dialog via $('.layui-layer-close2').click(). Success token 'success' -> after_action + MyAlert('Submit Success'); any other response -> after_action + MyAlert(L(data)) if data is a known lang key else console.log(data). Form contains tips LANG_RATE_LIMIT_TIPS. No explicit refresh after submit; wlanCliListShow() auto-refreshes list every 2 s."
+        }
+      ],
+      "notes": "Sidebar entry in both Admin_Sidebar and User_Sidebar: ['Network_ClientMangement_control.js','LANG_WLAN_CLIENT_MANGEMENT','net_client'] (LANG_WLAN_CLIENT_MANGEMENT='Wifi Client'); subadmin also uses Admin_Sidebar. Visibility gated by custom_page page_attr bit 7: p=parseInt(g_page_cstmfun.page_attr); g_page_attr.no_wlan_cli_mgm=!(p & 1<<7); when set, language_support.js removes sidebar links for Network_ClientMangement_control.js, Network_FamilyGroupManagement_control.js, Status_Wireless_Performance_control.js, Diagnose_Iperf_Test_control.js. Live live-samples/custom_page.txt has page_attr=56627201 (bit 7 = 0) so g_page_attr.no_wlan_cli_mgm=1 and those sidebar entries are hidden on live firmware, though the control JS is present. Page UI: custom #clientList_row card appended into #container with header L('LANG_WLAN_CLIENT_MANGEMENT') and local search <input name='search' placeholder='Search'> (filters in-memory list case-insensitively by host/mac/ip on each 2 s redraw, no request). Row display: host icon based on host substring DESKTOP/PC/LAPTOP, upload/download rate via rateTranslate (upload_rate/download_rate treated as Kbps; live list sample format unknown because getWlanCliDetailInfo returned empty), link_time via timeTranslate (seconds -> d:hh:mm:ss; live JS has a bug using %8600 instead of %86400), IP, uppercase MAC. Indicators: compress icon when download_limit!=0 or upload_limit!=0, clock icon when onTime!=offTime, ban icon when ban==1. No per-client rename, no allow/whitelist, no delete action: client management only sets uploadLimit/downloadLimit/ban (plus legacy hidden onTime/offTime=0). Clicking a non-online/non-optionable row does nothing (class 'justhover:disable gray_picture'). FMask_init() is also called explicitly in configEvent() after constructing the popup form."
+    },
+    {
+      "id": "net_family_gourp",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Network_FamilyGroupManagement_control.js",
+      "title": "Parental Control",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/getAllCliInfo",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "amp_keyvalue",
+          "notes": "Synchronously fetched by getASPdata('getAllCliInfo') inside refresh_family_list() on page load, after every family form success/fail callback, and on #refresh_page_info click. Newline-separated client lines of k=v pairs joined by '&'. Parsed by get_sta_info() into a map keyed by non-empty host value (live JS; duplicate host names overwrite/collide). Fields from sample comment: host, ip, mac, is_global_mac, download_rate, upload_rate, traffic_statistics, download_limit, upload_limit, link_time, linkSSID, online, family_index, ban, mcs_rx_rate, mcs_tx_rate, rssi, snr. family_index parsed with parseInt; 0 means unassigned."
+        },
+        {
+          "path": "boaform/getASPdata/get_fml_info",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "json",
+          "notes": "Synchronously fetched via getASPdata('get_fml_info') and JSON.parse'd in refresh_family_list(). Expected object keyed by index -> {family_name, family_index} (comment sample shows string family_index '1','2'). Drives family list rows and buttons."
+        },
+        {
+          "path": "boaform/getASPdata/get_fml_url_info",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "json",
+          "notes": "Synchronously fetched via getASPdata('get_fml_url_info') and JSON.parse'd. Expected object keyed by index -> {family_index, url, url_limit_type} (sample comment has url_limit_type '1', but JS always sends '0'). Drives URL Rules table and JSON payloads."
+        },
+        {
+          "path": "boaform/getASPdata/get_fml_date_info",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "json",
+          "notes": "Synchronously fetched via getASPdata('get_fml_date_info') and JSON.parse'd. Expected object keyed by index -> {family_index, date_week (0=Monday..6=Sunday), on_time (seconds), off_time (seconds)}. Drives Time Rules table and JSON payloads."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token from helper FMask_init(); fetched after page load, on every APG.new_flow() dialog creation (before init_method), and after every ajaxForm response."
+        }
+      ],
+      "actions": [
+        {
+          "id": "fml_create_group",
+          "title": "Create Family Group",
+          "action": "boaform/getASPdata/form_fml_config_set",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "fml_group_name_fk",
+              "label": "Family Group Name",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 30; no client-side non-empty/duplicate validation (gen_create_fml_json only copies value and returns true)",
+              "notes": "Element id fml_group_name_fk; read with $('#fml_group_name_fk').val() in gen_create_fml_json()."
+            },
+            {
+              "name": "config_json",
+              "label": "Family group config JSON",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Computed on submit by gen_create_fml_json(): JSON.stringify({family_index:'0', family_name: $('#fml_group_name_fk').val()}). family_index string '0' is the create sentinel used by JS; server assigns real index."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by page button #create_family_group ('Create Family Group') via APG.new_flow() dialog id create_fml_group_page, title 'Create Family Group', width '500' (default height 550px capped 500px). Form id create_fml_group, ajaxForm 1, success and fail callbacks both refresh_family_list. Submit button id fml_name_submit (check callback gen_create_fml_json), default label 'Submit' (wan_submit). Success token 'success' -> refresh_family_list (closes dialog via $('.layui-layer-close').click, re-fetches 4 GETs, rebuilds table) then MyAlert('Submit Success'); non-'success' -> refresh_family_list + MyAlert(L(data)) if known key else console.log."
+        },
+        {
+          "id": "fml_edit_members",
+          "title": "Edit family group members (multi-select client table)",
+          "action": "boaform/getASPdata/form_fml_config_set",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "config_json",
+              "label": "Family members config JSON",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Computed on submit by gen_fml_mems_json() -> closure gen_fml_mems_json_func() installed in init_method: JSON.stringify({family_index: sel_fml.family_index, family_name: sel_fml.family_name, member_list: '<mac1>,<mac2>,'}). member_list starts '' and is built by edit_fml_mem_json(is_add, mac): when row toggled to td_select appends mac+','; when deselected replaces mac+',' with ''. Trailing comma retained. Table #family_avaliable_mems_list columns Host Name/IP/MAC/Belongs from getAllCliInfo; only MAC column mapped (table_mapping third entry), table_mapping_type 'no_only_one' allows selecting multiple rows. Existing members pre-selected by programmatically clicking rows whose Belongs text == family_name. Other families' clients are also listed/selectable (JS does not prevent re-assigning them)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by row button id fml_mem_edit<family_index> ('Edit' in Family Group Member column) via APG.new_flow() dialog id fml_add_mem_page<family_index>, title '<family_name> Select Members', width '500'. Form id edit_fml_mems, ajaxForm 1, success/fail both refresh_family_list. Submit button id fml_mem_submit (check callback gen_fml_mems_json), default label 'Submit'. Note dialog form id/config_json selectors are shared across family flows because $('input[name=\\'config_json\\']') is global; refresh closes dialogs."
+        },
+        {
+          "id": "fml_url_add_rules",
+          "title": "Add URL rule to family group (URL blacklist)",
+          "action": "boaform/getASPdata/form_fml_config_set",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "config_json",
+              "label": "URL rules config JSON",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Computed on submit by gen_fml_url_add_json(): JSON.stringify({family_index: sel_fml.family_index, family_name: sel_fml.family_name, url_list: {'0':{url,url_limit_type:'0'}, ...}}). All existing url_info entries for sel_fml.family_index are copied in order with url_limit_type forced to '0' (ignores server's previous value), then the new URL is appended at next numeric key with url_limit_type '0'."
+            },
+            {
+              "name": "add_url_rules",
+              "label": "Add Url to Black List",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "maxlength 30; non-empty: gen_fml_url_add_json() returns false with MyAlert(\"Url can't be empty\") if length==0",
+              "notes": "Element id add_url_rules name add_url_rules; read via $(\"input[name='add_url_rules']\").val() in gen_fml_url_add_json(). No URL syntax validation/prefixing in JS."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by row button id fml_rule_edit<family_index> ('Edit' in URL Rules column) via APG.new_flow() dialog id fml_edit_fml_url_rules_page<family_index>, title '<family_name> Url Rules', width '500'. Form id edit_fml_url, ajaxForm 1, success/fail both refresh_family_list. Submit button id fml_url_add_submit label 'Add Rules' (btn-primary) with check callback gen_fml_url_add_json. Current URL table #family_current_url_rules renders url_info entries for family (single column 'Url') with clickable rows toggling td_select (no_only_one). Sibling Delete Selected button submits same form/endpoint (see fml_url_delete_selected). Endpoint semantics appear to be whole-list replacement since add resends existing URLs + new and delete resends unselected URLs."
+        },
+        {
+          "id": "fml_url_delete_selected",
+          "title": "Delete selected URL rules from family group",
+          "action": "boaform/getASPdata/form_fml_config_set",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "config_json",
+              "label": "URL rules config JSON (remaining URLs)",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Computed by gen_fml_url_del_json() bound to #fml_url_del_submit click: iterates #family_current_url_rules .justhover rows that do NOT have class td_select and builds JSON.stringify({family_index, family_name, url_list: {'0':{url: row text, url_limit_type:'0'}, ...}}) from unselected rows only. Sends remaining (unselected) URLs; server replaces url_list, so selected rows are removed. If all rows selected url_list is {}; if none selected it resends all URLs."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Triggered by button id fml_url_del_submit ('Delete Selected', btn-danger) inside URL Rules dialog; handler shows #waiting_animation, sets $.ajaxSettings.async=true, then programmatically submits form #edit_fml_url (same ajaxForm/endpoint as add; no separate validation). Deleting rules is delete-like; destructive=true per guidelines. Success/fail refresh_family_list."
+        },
+        {
+          "id": "fml_date_add_rules",
+          "title": "Add allowed-time rule for family group",
+          "action": "boaform/getASPdata/form_fml_config_set",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "config_json",
+              "label": "Date/time rules config JSON",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Computed on submit by gen_fml_date_add_json(): JSON.stringify({family_index, family_name, date_list: {'0':{enable:'1',date_week,on_time,off_time}, ...}}). Copies all existing date_info entries whose family_index matches (enable forced '1', date_week/on_time/off_time kept as returned by server), appends new rule {enable:'1', date_week: raw hidden date_week string, on_time: date_convert_2_sec(from).toString(), off_time: date_convert_2_sec(to).toString()}."
+            },
+            {
+              "name": "date_week",
+              "label": "Week",
+              "type": "select",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Monday"
+                },
+                {
+                  "value": "1",
+                  "label": "Tuesday"
+                },
+                {
+                  "value": "2",
+                  "label": "Wednesday"
+                },
+                {
+                  "value": "3",
+                  "label": "Thursday"
+                },
+                {
+                  "value": "4",
+                  "label": "Friday"
+                },
+                {
+                  "value": "5",
+                  "label": "Saturday"
+                },
+                {
+                  "value": "6",
+                  "label": "Sunday"
+                }
+              ],
+              "required": true,
+              "notes": "APG row ['menu','date_week','Week','date_week',...] renders Bootstrap dropdown links class date_week (values 0-6) plus hidden input name='date_week'; base_control_js_generate click sets hidden value and link text. init_method sets PM.date_week.val('0') (Monday default). Submitted via hidden input."
+            },
+            {
+              "name": "on_time",
+              "label": "From",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "maxlength 5; placeholder '06:00'; must match /[0-2][0-9]:[0-5][0-9]/ (unanchored in live JS) and hour*3600+min*60 <= 86400 (24:00 allowed; >24:00 rejected)",
+              "notes": "Element id/name on_time. gen_fml_date_add_json() checks format -> MyAlert(\"'From' setting format is invalid!\") or MyAlert(\"'From' setting time is invalid!\") and returns false. Converted via date_convert_2_sec(): Number(regex group1)*3600 + Number(group2)*60."
+            },
+            {
+              "name": "off_time",
+              "label": "To",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "maxlength 5; placeholder '19:00'; must match /[0-2][0-9]:[0-5][0-9]/ (unanchored in live JS) and hour*3600+min*60 <= 86400 (24:00 allowed; >24:00 rejected)",
+              "notes": "Element id/name off_time. Same validation with messages \"'To' setting format is invalid!\" / \"'To' setting time is invalid!\"; converted to seconds via date_convert_2_sec()."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by row button id fml_time_edit<family_index> ('Edit' in Time Rules column) via APG.new_flow() dialog id fml_edit_date_rules_page<family_index>, title '<family_name> Allowed Time of Use', width '500'. Form id edit_fml_date, ajaxForm 1, success/fail refresh_family_list. Submit button id fml_date_add_submit label 'Add Rules' (btn-primary) with check callback gen_fml_date_add_json. Existing rules table #family_current_date_rules columns Day/From/To rendered from date_info (sec_convert_2_date(sec) -> hour+':'+min unpadded in live JS). Rows clickable toggling td_select (no_only_one). Sibling Delete Selected submits same form/endpoint (see fml_date_delete_selected)."
+        },
+        {
+          "id": "fml_date_delete_selected",
+          "title": "Delete selected allowed-time rules from family group",
+          "action": "boaform/getASPdata/form_fml_config_set",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "config_json",
+              "label": "Date/time rules config JSON (remaining rules)",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Computed by click handler bound to #fml_date_del_submit: iterates #family_current_date_rules .justhover rows NOT having td_select; builds JSON.stringify({family_index, family_name, date_list: {'0':{enable:'1', date_week: date_week_convert(td0 text), on_time: date_convert_2_sec(td1 text).toString(), off_time: date_convert_2_sec(td2 text).toString()}, ...}}). date_week_convert maps day name back to '0'..'6' (fallback '0'). Sends unselected/remaining rules; server replaces date_list, removing selected rows."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Triggered by button id fml_date_del_submit ('Delete Selected', btn-danger) in Allowed Time of Use dialog; shows #waiting_animation, sets $.ajaxSettings.async=true, programmatically submits #edit_fml_date. destructive=true (delete-like). Live JS quirk: sec_convert_2_date() live version returns unpadded 'H:M' (e.g. '6:0' for 21600 s) while date_convert_2_sec() regex requires two-digit HH:MM, so deleting rows with single-digit hour/minute can throw TypeError (full fw tree version pads zeros; live differs). Reference fw version also added guards, not present in live."
+        },
+        {
+          "id": "fml_delete_group",
+          "title": "Delete Family Group",
+          "action": "boaform/getASPdata/form_del_fml",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "del_family_index",
+              "label": "Family group index to delete",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Page-level hidden input inside form #del_fml_group. Row button id fml_group_del<family_index> click handler sets $(\"input[name='del_family_index']\").val(sel_fml.family_index) before confirmation."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Page-level form id del_fml_group (action '/boaform/getASPdata/form_del_fml' method POST, ajaxForm 1, success/fail both refresh_family_list); has no submit button in markup and is submitted programmatically. Each family row has button id fml_group_del<family_index> label 'Del' (btn-danger); click sets del_family_index then sweetalert confirm swal({title:'Are you sure to delete '+family_name, icon:'info', buttons:true}); on confirm shows #waiting_animation, sets $.ajaxSettings.async=true and submits #del_fml_group. Success token 'success' -> refresh_family_list + MyAlert('Submit Success'); error -> refresh_family_list + MyAlert(L(data)) if known key. Destructive=true."
+        }
+      ],
+      "notes": "Sidebar entry in both Admin_Sidebar and User_Sidebar: ['Network_FamilyGroupManagement_control.js','LANG_FAMILY_GROUP_MANAGEMENT','net_family_gourp'] (note sidebar id typo 'net_family_gourp'; LANG_FAMILY_GROUP_MANAGEMENT='Parental Control'). Subadmin uses Admin_Sidebar. Hidden by custom_page page_attr bit 7 (no_wlan_cli_mgm): live page_attr=56627201 clears bit 7 so sidebar link removed on live firmware (see language_support.js no_wlan_cli_mgm list), though control JS is served. Page init builds APG.new layout: card id Family_Group_Management title LANG_FAMILY_GROUP_MANAGEMENT, #family_group_list container, #create_family_group button, #refresh_page_info button, and page-level form del_fml_group. refresh_family_list() closes any open layer dialog ($('.layui-layer-close').click()), clears/rebuilds #family_group_list_table with headers Family Group / Family Group Member / URL Rules / Time Rules / Del Family Group. Row buttons per family from get_fml_info: list_fml_mem<idx> 'List' (btn-info, read-only APG.new_flow dialog id fml_list_page<idx> title '<family_name> Members List' width 500 showing member table from in-memory sta_info host/ip/mac, no request), fml_mem_edit<idx> 'Edit' (member multi-select), fml_rule_edit<idx> 'Edit' (URL rules), fml_time_edit<idx> 'Edit' (time rules), fml_group_del<idx> 'Del'. #refresh_page_info click calls refresh_family_list() then MyAlert('Refresh Success'). Multi-step flows are all popup forms posting to form_fml_config_set with a single hidden config_json field; every form success/fail (including errors) invokes refresh_family_list() which re-fetches all 4 GETs and rebuilds the page. No rename-family action is exposed by JS (family_name is carried in JSON payloads; create uses family_index '0'), and no allow-list mode is exposed (URL rules always use url_limit_type '0'; label says blacklist). Live JS getAllCliInfo parser keys clients by host string (duplicates overwrite) unlike fw tree's index-keyed parser."
+    },
+    {
+      "id": "net_catv",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Network_CATV_control.js",
+      "title": "CATV",
+      "init_requests": [
+        {
+          "path": "boaform//boaform/getASPdata/catvGetStatus",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "JS calls getData('/boaform/getASPdata/catvGetStatus'); helper getData -> OneForAll prepends '/boaform/' again, so literal request URL is /boaform//boaform/getASPdata/catvGetStatus (double-prefix quirk). Intended/captured endpoint is /boaform/getASPdata/catvGetStatus (live sample live-samples/catvGetStatus.txt and status-samples/catvGetStatus.raw: catv_enable=0, catv_rx_power=-, catv_tx_power=----). Called synchronously by refresh_page() on page init and after every catv_config_form success/fail. Page_data_obj_init parses keys; only catv_enable is bound to an input on config page (catv_rx_power/catv_tx_power used by separate Status_CATV_control.js)."
+        },
+        {
+          "path": "boaform//boaform/getASPdata/catvConfInfo",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Only called when g_page_cstmfun.CF_WEB_CATVAGC == '1' (catv_agcconf_page_init at document ready). JS calls getData('/boaform/getASPdata/catvConfInfo') producing literal /boaform//boaform/getASPdata/catvConfInfo (same double-prefix quirk); intended endpoint /boaform/getASPdata/catvConfInfo. No live/status sample captured. Expected response keys match AGC form field names: agc_range, inoptpwrlow, inoptpwrhigh, rflow, rfhigh, templow, temphigh. Called synchronously by refresh_agcpage() on init and after every catv_agcconf_form response. Live custom_page has CF_WEB_CATVAGC=0 so this request/card is not initialized on live device."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token from helper FMask_init(); fetched globally after page load and after every ajaxForm response."
+        }
+      ],
+      "actions": [
+        {
+          "id": "catv_set_config",
+          "title": "CATV Config (enable/disable CATV)",
+          "action": "boaform/getASPdata/formCatv",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "catv_enable",
+              "label": "CATV Enable",
+              "type": "checkbox",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Disabled"
+                },
+                {
+                  "value": "1",
+                  "label": "Enabled"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "APG row ['switch','catv_enable_id','CATV '+L('LANG_ENABLE'),'catv_enable'] renders checkbox#catv_enable_id.switch-input plus hidden input name='catv_enable'. Card declares switch std '2' so Page_switch_std=['0','1']. refresh_page() parses catvGetStatus and set_obj_data_to_html() checks checkbox/unchecks and sets hidden val from catv_enable (data=='0' -> unchecked val '0', else checked val '1')."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Card id CATV_PAGE title 'CATV Config' (L 'CATV '+LANG_CONFIG). Form id catv_config_form action '/boaform/getASPdata/formCatv' method 'post', ajaxForm 1, success and fail callbacks both refresh_page. Submit button id catv_config_submit default label 'Submit' (wan_submit); no JS validation callback. Success token 'success' -> refresh_page() then MyAlert('Submit Success'); failure -> refresh_page() + MyAlert(L(data)) if known lang key else console.log."
+        },
+        {
+          "id": "catv_agc_config",
+          "title": "CATV Basic Settings (AGC thresholds)",
+          "action": "boaform/getASPdata/formCatvAGC",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "agc_range",
+              "label": "AGC Range",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "-10 ~ 0"
+                },
+                {
+                  "value": "1",
+                  "label": "-11 ~ -1"
+                },
+                {
+                  "value": "2",
+                  "label": "-12 ~ -2"
+                },
+                {
+                  "value": "3",
+                  "label": "-13 ~ -3"
+                },
+                {
+                  "value": "4",
+                  "label": "-14 ~ -4"
+                },
+                {
+                  "value": "5",
+                  "label": "-15 ~ -5"
+                }
+              ],
+              "required": false,
+              "constraints": "one of '0'..'5'",
+              "notes": "APG row ['menu','B_agc_range','arrLang[lang][\"LANG_AGC_RANGE_SELECT\"]','agc_range', options] renders Bootstrap dropdown links class B_agc_range (values 0-5) plus hidden input name='agc_range'; base_control_js_generate click sets hidden value and toggle text. refresh_agcpage() / set_obj_data_to_html() maps response agc_range value to matching link label and hidden value. No initial default; populated from catvConfInfo."
+            },
+            {
+              "name": "inoptpwrlow",
+              "label": "Opt In Power Low Value(dBm)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; no JS numeric/range validation",
+              "notes": "Element id B_inoptpwrlow name inoptpwrlow; populated by set_obj_data_to_html from catvConfInfo."
+            },
+            {
+              "name": "inoptpwrhigh",
+              "label": "Opt In Power High Value(dBm)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; no JS validation",
+              "notes": "Element id B_inoptpwrhigh name inoptpwrhigh; populated from catvConfInfo."
+            },
+            {
+              "name": "rflow",
+              "label": "RF Out Level Low Value(dBuV)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; no JS validation",
+              "notes": "Element id B_rflow name rflow; populated from catvConfInfo."
+            },
+            {
+              "name": "rfhigh",
+              "label": "RF Out Level High Value(dBuV)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; no JS validation",
+              "notes": "Element id B_rfhigh name rfhigh; populated from catvConfInfo."
+            },
+            {
+              "name": "templow",
+              "label": "Temp Low Value",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; no JS validation",
+              "notes": "Element id B_templow name templow; populated from catvConfInfo."
+            },
+            {
+              "name": "temphigh",
+              "label": "Temp High Value",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; no JS validation",
+              "notes": "Element id B_temphigh name temphigh; populated from catvConfInfo."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "notes": "Injected into every non-login form by helper FMask_init(); value fetched synchronously via GET /boaform/getASPdata/FMask and refreshed after page load and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Only initialized if g_page_cstmfun.CF_WEB_CATVAGC == '1' (custom_page flag; live CF_WEB_CATVAGC=0 so absent on live). Card id CATV_AGC_PAGE title 'CATV Basic Settings' (LANG_CATV_BASIC_SETTINGS). Form id catv_agcconf_form action '/boaform/getASPdata/formCatvAGC' method 'post', ajaxForm 1, success/fail both refresh_agcpage. Submit button id catv_agcconf_submit default label 'Submit' (wan_submit); no JS validation callback. Success token 'success' -> refresh_agcpage() then MyAlert('Submit Success'); failure -> refresh_agcpage() + MyAlert(L(data)) if known key else console.log."
+        }
+      ],
+      "notes": "Sidebar entry only in Admin_Sidebar: ['Network_CATV_control.js',0,'CATV','net_catv'] (title hardcoded 'CATV', no lang key; subadmin also uses Admin_Sidebar; absent from User_Sidebar so access=['admin'] with subadmin inherited). Page is hidden by custom_page page_attr bit 4: g_page_attr.no_catv = !(page_attr & 1<<4); language_support.js page_custom removes sidebar links for Status_CATV_control.js and Network_CATV_control.js when set. Live live-samples/custom_page.txt has page_attr=56627201 whose bit 4 is 0, so no_catv=1 and CATV sidebar entries are hidden on live firmware; control JS still exists. Document ready runs catv_config_page_init() always, then conditionally catv_agcconf_page_init() if g_page_cstmfun.CF_WEB_CATVAGC == '1' (live 0). Unused global var catv_agcconf_page=0 declared. Both cards are separate APG.new page arrays; switches use 0/1 std ('2'); both forms ajaxForm urlencoded with success token 'success' (not redirect). Status page CATV Status is separate Status_CATV_control.js (not in this group)."
+    }
+  ]
+}

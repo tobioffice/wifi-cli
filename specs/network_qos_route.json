@@ -1,0 +1,2653 @@
+{
+  "group": "network QoS/route/time/TR069",
+  "pages": [
+    {
+      "id": "net_qos",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Network_QoS_control.js",
+      "title": "QoS",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/initQueuePolicy",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by Queue_Page_init() on page load and as success callback of formQosPolicy. Returns flat key=value lines including qosen, QoS_Policy, and queue entries whose key contains 'queues' (e.g. queues0=qindex=0&enable=1&prio=1&weight=25). Keys containing 'queues' are parsed with nest_obj_init() (fields qindex, enable, prio, weight) and rendered as queue rows Q1..Q4. No live sample captured for this endpoint."
+        },
+        {
+          "path": "boaform/getASPdata/initQosRulePage",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by QoS_Rule_Page_data_table_init() on page load and after add/edit/delete of classification rules. Returns lines '<rowIndex>=index=...&name=...&state=...&prio=...&outif=...&wanifname=...&IpProtocolType=...&sip6=...&dip6=...&sip6PrefixLen=...&dip6PrefixLen=...&mvid=...&mdscp=...&m1p=...&vlan1p=...&ethType=...&phypt=...&proto=...&matchdscp=...&sip=...&smsk=...&dip=...&dmsk=...&spts=...&spte=...&dpts=...&dpte=...&dhcpopt_type_select=...&opt60_vendorclass=...&opt61_iaid=...&dhcpopt61_DUID_select=...&duid_hw_type=...&duid_mac=...&duid_time=...&duid_ent_num=...&duid_ent_id=...&opt125_ent_num=...&opt125_manufacturer=...&opt125_product_class=...&opt125_model=...&opt125_serial=...&smac=...&smacw=...&dmac=...&dmacw=...&conntypeStr=...&conntype=...&classtype=...' (commented test payload in JS documents these exact fields). Nested with nest_obj_init() and used to fill classification table; hidden input name='rule__<rowCounter>' value=<rowIndex> per row. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/initTraffictlPage",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by Traffic_Page_refresh() at end of QoS_Traffic_Control_Page_init() and after every successful traffic-control submission (BWL_form, Traffic_Del_form, Traffic_rule_edit_form). Returns flat key=value lines: totalBandWidthEn (0/1), totalBandwidth (kb/s), and entries whose key contains 'traffictl_rule' with nested values id, proto (0 NONE,1 TCP,2 UDP,3 ICMP), sport, dport, srcip, dstip, srcip6, dstip6, rate, IPversion (1 IPv4,2 IPv6), direction (0 upstream,1 downstream). No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by global FMask_init() (setTimeout 1000ms on load, after load_js_page(), after ajaxForm responses, and explicitly when dialogs open). Value placed into hidden input name='csrfMask' in every form except login_form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "qos_policy_config",
+          "title": "QoS Config (IP QoS enable, policy, queue weights)",
+          "action": "boaform/getASPdata/formQosPolicy",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "qosen",
+              "label": "IP QoS",
+              "type": "hidden",
+              "default": "0",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Card uses switch std '2' -> hidden input value '0' or '1'; populated from initQueuePolicy qosen. Unnamed checkbox inside 3D switch toggles it."
+            },
+            {
+              "name": "QoS_Policy",
+              "label": "QoS Policy",
+              "type": "select",
+              "required": false,
+              "notes": "Populated from initQueuePolicy. Changing policy rebuilds queue table from cached QoS_Page_data; when 0 (PRIO) WRR columns hidden and all w*/qen* inputs disabled (not submitted); when 1 (WRR) enabled. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "PRIO"
+                },
+                {
+                  "value": "1",
+                  "label": "WRR"
+                }
+              ],
+              "constraints": "0 or 1"
+            },
+            {
+              "name": "w0",
+              "label": "WRR weight for Queue 1 (Q1)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer weight",
+              "notes": "Generated by Queue_Config_List_generate from initQueuePolicy queues<idx> entry: name='w'+qindex, value=weight. Only generated if queues entry with qindex=0 exists. Text input inside td.QoSL3 (no maxlength)."
+            },
+            {
+              "name": "w1",
+              "label": "WRR weight for Queue 2 (Q2)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer weight",
+              "notes": "Generated dynamically as 'w'+qindex (see w0); QoS_Config_Check hardcodes checks for w0..w3."
+            },
+            {
+              "name": "w2",
+              "label": "WRR weight for Queue 3 (Q3)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer weight",
+              "notes": "Generated dynamically as 'w'+qindex (see w0); QoS_Config_Check hardcodes checks for w0..w3."
+            },
+            {
+              "name": "w3",
+              "label": "WRR weight for Queue 4 (Q4)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer weight",
+              "notes": "Generated dynamically as 'w'+qindex (see w0); QoS_Config_Check hardcodes checks for w0..w3."
+            },
+            {
+              "name": "qen0",
+              "label": "Queue 1 enable marker",
+              "type": "hidden",
+              "default": "on",
+              "required": false,
+              "constraints": "on",
+              "notes": "Hidden input name='qen'+qindex value='on' generated per queue row. Initially disabled unless initQueuePolicy queue enable=='1' (class td_select); clicking QCList cell toggles td_select and enables/disables its qen input. Disabled inputs are not submitted. Validator sums weights only for enabled (non-disabled) qen0..qen3."
+            },
+            {
+              "name": "qen1",
+              "label": "Queue 2 enable marker",
+              "type": "hidden",
+              "default": "on",
+              "required": false,
+              "constraints": "on",
+              "notes": "See qen0; dynamic name 'qen'+qindex."
+            },
+            {
+              "name": "qen2",
+              "label": "Queue 3 enable marker",
+              "type": "hidden",
+              "default": "on",
+              "required": false,
+              "constraints": "on",
+              "notes": "See qen0; dynamic name 'qen'+qindex."
+            },
+            {
+              "name": "qen3",
+              "label": "Queue 4 enable marker",
+              "type": "hidden",
+              "default": "on",
+              "required": false,
+              "constraints": "on",
+              "notes": "See qen0; dynamic name 'qen'+qindex."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id QoS_Config_form (ajaxForm, success callback Queue_Page_init re-fetches initQueuePolicy; failure alert via L()). Submit button id QoS_Config_Submit label 'Submit' (default wan_submit), check QoS_Config_Check: if QoS_Policy=='1' (WRR), sum of values of w0..w3 whose qenN input is not disabled must equal 100; otherwise MyAlert('LANG_TOTAL_WRR_LIMIT') (literal untranslated key) and blocks submit. Queue rows are built from initQueuePolicy (Queue_Config_List_generate): td.QCList shows Q(qindex+1), td.QoSL2 shows prio, td.QoSL3 has w<qindex> input value weight, hidden qen<qindex> value 'on'. Clicking td.QCList toggles td_select and enables/disables its qen input. Changing QoS_Policy dropdown rebuilds queue table from cached QoS_Page_data and shows/hides L2/L3 columns, disabling/enabling all .QoSL3 inputs."
+        },
+        {
+          "id": "qos_rule_add_edit",
+          "title": "Add/Edit QoS Classification Rule (formQosRuleEdit)",
+          "action": "boaform/getASPdata/formQosRuleEdit",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "IpProtocolType",
+              "label": "IP Protocol Version",
+              "type": "select",
+              "required": false,
+              "notes": "Add mode sets '1'; edit mode populated from initQosRulePage. #QoS_Rule_flow click toggles visibility of IPv4 (sip/smsk/dip/dmsk) vs IPv6 (sip6/sip6PrefixLen/dip6/dip6PrefixLen) rows via body(0)/body(1) without disabling inputs. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "1",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "IPv4"
+                },
+                {
+                  "value": "2",
+                  "label": "IPv6"
+                }
+              ],
+              "constraints": "1 or 2"
+            },
+            {
+              "name": "name",
+              "label": "Flow control type name",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "1-30 chars, sji_checkstrnor",
+              "notes": "Required; empty triggers LANG_INVALID_DESTINATION_VALUE; illegal chars trigger LANG_NET_QOS_CLS_ERROR_1. HTML maxlength=30."
+            },
+            {
+              "name": "prio",
+              "label": "Specify IP Priority Tags",
+              "type": "select",
+              "required": false,
+              "notes": "Add mode sets '1'. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "1",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "Queue 1"
+                },
+                {
+                  "value": "2",
+                  "label": "Queue 2"
+                },
+                {
+                  "value": "3",
+                  "label": "Queue 3"
+                },
+                {
+                  "value": "4",
+                  "label": "Queue 4"
+                }
+              ],
+              "constraints": "1-4"
+            },
+            {
+              "name": "mdscp",
+              "label": "Specify DSCP Tag",
+              "type": "select",
+              "required": false,
+              "notes": "DSCP mark; value encodes dscp<<2 + 1 (display code subtracts 1). Value 0 means unset. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "0",
+                  "label": ""
+                },
+                {
+                  "value": "1",
+                  "label": "(000000)"
+                },
+                {
+                  "value": "33",
+                  "label": "CS1(001000)"
+                },
+                {
+                  "value": "41",
+                  "label": "AF11(001010)"
+                },
+                {
+                  "value": "49",
+                  "label": "AF12(001100)"
+                },
+                {
+                  "value": "57",
+                  "label": "AF13(001110)"
+                },
+                {
+                  "value": "65",
+                  "label": "CS2(010000)"
+                },
+                {
+                  "value": "73",
+                  "label": "AF21(010010)"
+                },
+                {
+                  "value": "81",
+                  "label": "AF22(010100)"
+                },
+                {
+                  "value": "89",
+                  "label": "AF23(010110)"
+                },
+                {
+                  "value": "97",
+                  "label": "CS3(011000)"
+                },
+                {
+                  "value": "105",
+                  "label": "AF31(011010)"
+                },
+                {
+                  "value": "113",
+                  "label": "AF32(011100)"
+                },
+                {
+                  "value": "121",
+                  "label": "AF33(011110)"
+                },
+                {
+                  "value": "129",
+                  "label": "CS4(100000)"
+                },
+                {
+                  "value": "137",
+                  "label": "AF41(100010)"
+                },
+                {
+                  "value": "145",
+                  "label": "AF42(100100)"
+                },
+                {
+                  "value": "153",
+                  "label": "AF43(100110)"
+                },
+                {
+                  "value": "161",
+                  "label": "CS5(101000)"
+                },
+                {
+                  "value": "185",
+                  "label": "EF(101110)"
+                },
+                {
+                  "value": "193",
+                  "label": "CS6(110000)"
+                },
+                {
+                  "value": "225",
+                  "label": "CS7(111000)"
+                }
+              ],
+              "constraints": "one of listed values"
+            },
+            {
+              "name": "m1p",
+              "label": "If the WAN port 802.1p is enabled, set the 802.1p value",
+              "type": "select",
+              "required": false,
+              "notes": "Value is priority+1 (1='0' ... 8='7'); 0 means unset. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "0",
+                  "label": ""
+                },
+                {
+                  "value": "1",
+                  "label": "0"
+                },
+                {
+                  "value": "2",
+                  "label": "1"
+                },
+                {
+                  "value": "3",
+                  "label": "2"
+                },
+                {
+                  "value": "4",
+                  "label": "3"
+                },
+                {
+                  "value": "5",
+                  "label": "4"
+                },
+                {
+                  "value": "6",
+                  "label": "5"
+                },
+                {
+                  "value": "7",
+                  "label": "6"
+                },
+                {
+                  "value": "8",
+                  "label": "7"
+                }
+              ],
+              "constraints": "0 or 1-8"
+            },
+            {
+              "name": "classtype",
+              "label": "ModE Selection",
+              "type": "select",
+              "required": false,
+              "notes": "Only option 0 present (application type option commented out). classtype==1 branch in click handler disables fields, but unreachable via UI. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "General mode"
+                }
+              ],
+              "constraints": "0 only"
+            },
+            {
+              "name": "conntype",
+              "label": "Connect Type",
+              "type": "select",
+              "required": false,
+              "notes": "Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "0",
+                  "label": ""
+                },
+                {
+                  "value": "1",
+                  "label": "TR069_INTERNET"
+                },
+                {
+                  "value": "2",
+                  "label": "INTERNET"
+                },
+                {
+                  "value": "3",
+                  "label": "TR069"
+                },
+                {
+                  "value": "4",
+                  "label": "Other"
+                },
+                {
+                  "value": "5",
+                  "label": "VOICE"
+                },
+                {
+                  "value": "6",
+                  "label": "TR069_VOICE"
+                },
+                {
+                  "value": "7",
+                  "label": "VOICE_INTERNET"
+                },
+                {
+                  "value": "8",
+                  "label": "TR069_VOICE_INTERNET"
+                }
+              ],
+              "constraints": "0-8"
+            },
+            {
+              "name": "phypt",
+              "label": "Physical LAN Port",
+              "type": "select",
+              "required": false,
+              "notes": "Add mode sets '1'. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "1",
+              "options": [
+                {
+                  "value": "0",
+                  "label": ""
+                },
+                {
+                  "value": "1",
+                  "label": "LAN1"
+                },
+                {
+                  "value": "2",
+                  "label": "LAN2"
+                },
+                {
+                  "value": "3",
+                  "label": "LAN3"
+                },
+                {
+                  "value": "4",
+                  "label": "LAN4"
+                },
+                {
+                  "value": "5",
+                  "label": "LAN5"
+                }
+              ],
+              "constraints": "0-5"
+            },
+            {
+              "name": "proto",
+              "label": "Protocol",
+              "type": "select",
+              "required": false,
+              "notes": "Port fields rejected when proto is 0 or 3. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "0",
+                  "label": ""
+                },
+                {
+                  "value": "1",
+                  "label": "TCP"
+                },
+                {
+                  "value": "2",
+                  "label": "UDP"
+                },
+                {
+                  "value": "3",
+                  "label": "ICMP"
+                },
+                {
+                  "value": "4",
+                  "label": "TCP/UDP"
+                },
+                {
+                  "value": "5",
+                  "label": "RTP"
+                }
+              ],
+              "constraints": "0-5"
+            },
+            {
+              "name": "matchdscp",
+              "label": "DSCP Check",
+              "type": "select",
+              "required": false,
+              "notes": "Match DSCP; same encoding as mdscp. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "0",
+                  "label": ""
+                },
+                {
+                  "value": "1",
+                  "label": "(000000)"
+                },
+                {
+                  "value": "33",
+                  "label": "CS1(001000)"
+                },
+                {
+                  "value": "41",
+                  "label": "AF11(001010)"
+                },
+                {
+                  "value": "49",
+                  "label": "AF12(001100)"
+                },
+                {
+                  "value": "57",
+                  "label": "AF13(001110)"
+                },
+                {
+                  "value": "65",
+                  "label": "CS2(010000)"
+                },
+                {
+                  "value": "73",
+                  "label": "AF21(010010)"
+                },
+                {
+                  "value": "81",
+                  "label": "AF22(010100)"
+                },
+                {
+                  "value": "89",
+                  "label": "AF23(010110)"
+                },
+                {
+                  "value": "97",
+                  "label": "CS3(011000)"
+                },
+                {
+                  "value": "105",
+                  "label": "AF31(011010)"
+                },
+                {
+                  "value": "113",
+                  "label": "AF32(011100)"
+                },
+                {
+                  "value": "121",
+                  "label": "AF33(011110)"
+                },
+                {
+                  "value": "129",
+                  "label": "CS4(100000)"
+                },
+                {
+                  "value": "137",
+                  "label": "AF41(100010)"
+                },
+                {
+                  "value": "145",
+                  "label": "AF42(100100)"
+                },
+                {
+                  "value": "153",
+                  "label": "AF43(100110)"
+                },
+                {
+                  "value": "161",
+                  "label": "CS5(101000)"
+                },
+                {
+                  "value": "185",
+                  "label": "EF(101110)"
+                },
+                {
+                  "value": "193",
+                  "label": "CS6(110000)"
+                },
+                {
+                  "value": "225",
+                  "label": "CS7(111000)"
+                }
+              ],
+              "constraints": "one of listed values"
+            },
+            {
+              "name": "vlan1p",
+              "label": "802.1p Priority",
+              "type": "select",
+              "required": false,
+              "notes": "Value=p+1; 0 unset. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "0",
+                  "label": ""
+                },
+                {
+                  "value": "1",
+                  "label": "0"
+                },
+                {
+                  "value": "2",
+                  "label": "1"
+                },
+                {
+                  "value": "3",
+                  "label": "2"
+                },
+                {
+                  "value": "4",
+                  "label": "3"
+                },
+                {
+                  "value": "5",
+                  "label": "4"
+                },
+                {
+                  "value": "6",
+                  "label": "5"
+                },
+                {
+                  "value": "7",
+                  "label": "6"
+                },
+                {
+                  "value": "8",
+                  "label": "7"
+                }
+              ],
+              "constraints": "0 or 1-8"
+            },
+            {
+              "name": "sip",
+              "label": "Source IP Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 (sji_checkip) when non-empty",
+              "notes": "IPv4 only; '0.0.0.0' normalized to '' in edit dialog. HTML maxlength=15."
+            },
+            {
+              "name": "smsk",
+              "label": "The source subnet mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 mask (sji_checkmask) when non-empty",
+              "notes": "IPv4 only. HTML maxlength=15."
+            },
+            {
+              "name": "dip",
+              "label": "Destination IP Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 (sji_checkip) when non-empty",
+              "notes": "IPv4 only. HTML maxlength=15."
+            },
+            {
+              "name": "dmsk",
+              "label": "The destination subnet mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 mask (sji_checkmask) when non-empty",
+              "notes": "IPv4 only. HTML maxlength=15."
+            },
+            {
+              "name": "sip6",
+              "label": "Source IP Address (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "valid IPv6 when non-empty",
+              "notes": "IPv6 only. HTML maxlength=39."
+            },
+            {
+              "name": "sip6PrefixLen",
+              "label": "Source Prefix Length",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 1-128 when sip6 non-empty",
+              "notes": "IPv6 only. HTML maxlength=3."
+            },
+            {
+              "name": "dip6",
+              "label": "Destination IP Address (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "valid IPv6 when non-empty",
+              "notes": "IPv6 only. HTML maxlength=39."
+            },
+            {
+              "name": "dip6PrefixLen",
+              "label": "Destination Prefix Length",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 1-128 when dip6 non-empty",
+              "notes": "IPv6 only. HTML maxlength=3."
+            },
+            {
+              "name": "spts",
+              "label": "Source Port (port or port:port) start",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 0-65536",
+              "notes": "Rejected if proto==0 or proto==3. 0/'' means unset. HTML maxlength=5."
+            },
+            {
+              "name": "spte",
+              "label": "Source Port end (rendered label ':')",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 0-65536",
+              "notes": "Rejected if proto==0 or proto==3. HTML maxlength=5."
+            },
+            {
+              "name": "dpts",
+              "label": "Destination Port (port or port:port) start",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 0-65536",
+              "notes": "Rejected if proto==0 or proto==3. HTML maxlength=5."
+            },
+            {
+              "name": "dpte",
+              "label": "Destination Port end (rendered label ':')",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 0-65536",
+              "notes": "Rejected if proto==0 or proto==3. HTML maxlength=5."
+            },
+            {
+              "name": "smac",
+              "label": "Source MAC (xx:xx:xx:xx:xx:xx)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "colon MAC sji_checkmac2 when non-empty",
+              "notes": "HTML maxlength=17."
+            },
+            {
+              "name": "dmac",
+              "label": "Destination MAC (xx:xx:xx:xx:xx:xx)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "colon MAC sji_checkmac2 when non-empty",
+              "notes": "HTML maxlength=17."
+            },
+            {
+              "name": "index",
+              "label": "Rule index",
+              "type": "hidden",
+              "default": "0",
+              "required": false,
+              "notes": "Edit mode sets this from QoS_Rule_data[selectedRowKey].index via set_obj_data_to_html; add leaves 0."
+            },
+            {
+              "name": "action",
+              "label": "Operation flag",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "JS sets 'addrule' in #rule_Add handler or 'editrule' when an existing table row is clicked."
+            },
+            {
+              "name": "lst",
+              "label": "Computed rule payload",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Computed by QoS_Rule_check on submit: '<action>&' + for every input under #QoS_Rule_flow except names lst, '', action, csrfMask, vlan1p: '<name>=<value>&' + 'vlan1p=<vlan1p>'. Note selector scans all forms under #QoS_Rule_flow, so if other forms' hidden input name='list' exists it is also appended (the exclusion only filters 'lst', not 'list'); csrfMask excluded. Individual fields are still also serialized by normal form submit alongside lst."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Dialog form id QoS_Rule_Config_Form inside layer #QoS_Rule_flow (built on demand by QoS_Rule_flow_Page_init(); FMask_init() called). Open paths: button #rule_Add (add mode: sets IpProtocolType=1, prio=1, classtype=0, action='addrule', phypt=1; hides #del_action and #enable_action; populates #enable_action input[name=list]); or clicking any classification table row (edit mode: pre-fills all inputs from QoS_Rule_data[rowKey] via set_obj_data_to_html, sets action='editrule'; converts text field values equal to '0','0.0.0.0','::','00:00:00:00:00:00' to ''; shows #del_action and fills its input[name=list] with '<idx>,1,1' for selected row and '<idx>,1,0' for others; hides #enable_action). Submit button QoS_Rule_Submit (default label Submit) runs QoS_Rule_check: name non-empty and sji_checkstrnor(...,30); requires at least one match condition; IPv4/IPv6 validation; ports 0..65536 and rejected if proto 0 or 3; MAC format; then computes hidden lst. On success callback QoS_rule_submit_after_success clicks hidden #QoS_rule_enable_submit, which submits QoS_Rule_form2 (formQosRule) to apply the list; that form's success callback QoS_rule_final_after_success reloads initQosRulePage table and closes layer. Note both add and edit success paths trigger the hidden #enable_action form (in edit mode its list may be empty/stale unless a prior add populated it)."
+        },
+        {
+          "id": "qos_rule_delete",
+          "title": "Delete QoS Classification Rule",
+          "action": "boaform/getASPdata/formQosRule",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "list",
+              "label": "Computed rule list/selection",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Form QoS_Rule_form1 inside #del_action (shown only in edit mode). On row click, list value = for each classification row hidden input rule__N with value idx: '<idx>,1,1' if idx == selected key else '<idx>,1,0', joined with '&' and trailing '&' stripped. Button QoS_rule_del_submit label 'Delete' (wan_del) btn-danger; click/check none. On success QoS_rule_final_after_success reloads initQosRulePage and closes layer."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Uses same endpoint as QoS_Rule_form2 but separate form/action (delete selected rule)."
+        },
+        {
+          "id": "qos_rule_apply_enable",
+          "title": "Apply/Enable QoS Classification Rule list (programmatic)",
+          "action": "boaform/getASPdata/formQosRule",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "list",
+              "label": "Computed rule list for apply/enable",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Form QoS_Rule_form2 inside #enable_action (hidden during add/edit; only populated in #rule_Add click handler). Value computed as: for each existing classification row hidden input (rule__N values): '<val>,1,0&' concatenated, then max_index = parseInt(last val) (starts 0 if none) + 1, and append '<max_index>,1,0' (no trailing &); for empty table yields '1,1,0'. Button QoS_rule_enable_submit has label arrLang['LANG_DELETE'] and class btn-danger (misleading label) and is programmatically clicked by QoS_rule_submit_after_success after a successful formQosRuleEdit submit. Success callback QoS_rule_final_after_success reloads initQosRulePage and closes layer."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Programmatic second step of rule add/edit flow; not directly clickable in UI because #enable_action is hidden. Note edit success also triggers this hidden form with whatever list value was last set by an add action (possibly empty on fresh page load)."
+        },
+        {
+          "id": "qos_total_bandwidth_apply",
+          "title": "Apply Total Bandwidth Limit (applybandwidth)",
+          "action": "boaform/getASPdata/formQosTraffictl",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "totalBandWidthEn",
+              "label": "Total Bandwidth Limit enable (UI switch, outside form)",
+              "type": "hidden",
+              "default": "0",
+              "required": false,
+              "notes": "Hidden input rendered by switch row BEFORE the <form> tag (Total_BW_Limit_Part: switch, text, then form), so it is NOT serialized by #BWL_form; JS reads global $('input[name=totalBandWidthEn]').val() only."
+            },
+            {
+              "name": "totalBandwidth",
+              "label": "Total Bandwidth Limit kb/s (outside form)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Text input rendered before <form> tag, placeholder 'kb/s'; NOT serialized by #BWL_form. JS reads $('input[name=totalBandwidth]').val(), requires checkDigit && non-empty, disables input after enabling, and embeds value into lst. Disabled when initTraffictlPage totalBandWidthEn=='1'."
+            },
+            {
+              "name": "lst",
+              "label": "Computed bandwidth payload",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Set by #Total_BW_Limit_Switch click handler when enabling: 'applybandwidth&bandwidth=<totalBandwidth>'; then #BWL_form submits. Form BWL_form contains only hidden lst (+ injected csrfMask). Success callback Traffic_Page_refresh re-fetches initTraffictlPage; failure generic."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Triggered only by clicking #Total_BW_Limit_Switch (no submit button). setTimeout(50). If totalBandwidth empty/non-digit, resets totalBandWidthEn to '0' and shows swal warning LANG_TOTAL_BANDWIDTH_LIMIT + ' ' + LANG_IS_INVALID. When switch turned off, see qos_total_bandwidth_cancel."
+        },
+        {
+          "id": "qos_total_bandwidth_cancel",
+          "title": "Cancel Total Bandwidth Limit (cancelbandwidth)",
+          "action": "boaform/getASPdata/formQosTraffictl",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "lst",
+              "label": "Computed bandwidth payload",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Set to literal 'cancelbandwidth' by #Total_BW_Limit_Switch click handler when switch value is '0'; #BWL_form submitted. Success callback Traffic_Page_refresh re-fetches initTraffictlPage."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Same endpoint/form as qos_total_bandwidth_apply. On disable path JS removes disabled from totalBandwidth input."
+        },
+        {
+          "id": "qos_traffic_rule_add",
+          "title": "Add Traffic Control Rule (formQosTraffictlEdit)",
+          "action": "boaform/getASPdata/formQosTraffictlEdit",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "IPversion",
+              "label": "IP Version",
+              "type": "select",
+              "required": true,
+              "notes": "Option labels include a leading space (' Ipv4', ' Ipv6'). Add dialog sets '1'. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "1",
+              "options": [
+                {
+                  "value": "1",
+                  "label": " Ipv4"
+                },
+                {
+                  "value": "2",
+                  "label": " Ipv6"
+                }
+              ],
+              "constraints": "1 or 2"
+            },
+            {
+              "name": "inf",
+              "label": "Interface",
+              "type": "select",
+              "required": true,
+              "notes": "Hardcoded options (not fetched dynamically); JS sets value '130816|1' on open and rejects empty in Traffic_rule_edit_check. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "130816|1",
+              "options": [
+                {
+                  "value": "130816|1",
+                  "label": "nas0_0"
+                },
+                {
+                  "value": "130817|1",
+                  "label": "nas0_1"
+                }
+              ],
+              "constraints": "non-empty (hardcoded options)"
+            },
+            {
+              "name": "direction",
+              "label": "Direction",
+              "type": "select",
+              "required": false,
+              "notes": "JS sets '0' on open. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Upstream"
+                },
+                {
+                  "value": "1",
+                  "label": "Downstream"
+                }
+              ],
+              "constraints": "0 or 1"
+            },
+            {
+              "name": "protocol0",
+              "label": "Protocol",
+              "type": "select",
+              "required": true,
+              "notes": "Option labels UDP/ICMP include trailing spaces. JS sets '2' on open. If 0 (NONE), JS hides+disables address/port fields via body(0). Ports >0 and <65535 rejected when protocol0==3. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "2",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "NONE"
+                },
+                {
+                  "value": "1",
+                  "label": "TCP"
+                },
+                {
+                  "value": "2",
+                  "label": "UDP "
+                },
+                {
+                  "value": "3",
+                  "label": "ICMP "
+                }
+              ],
+              "constraints": "0-3"
+            },
+            {
+              "name": "srcip",
+              "label": "Source IP",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 sji_checkip when non-empty",
+              "notes": "IPv4 only; disabled/hidden when IPversion=2 or protocol0=0. HTML maxlength=15."
+            },
+            {
+              "name": "srcnetmask",
+              "label": "Source Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 sji_checkip (validated as IP, not netmask) when non-empty",
+              "notes": "IPv4 only. HTML maxlength=15."
+            },
+            {
+              "name": "dstip",
+              "label": "Destination IP",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 sji_checkip when non-empty",
+              "notes": "IPv4 only. HTML maxlength=15."
+            },
+            {
+              "name": "dstnetmask",
+              "label": "Destination Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 sji_checkip when non-empty",
+              "notes": "IPv4 only. HTML maxlength=15."
+            },
+            {
+              "name": "srcip6",
+              "label": "Source IP (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv6 isGlobalIpv6Address when non-empty",
+              "notes": "IPv6 only; prefix optional 1-128. HTML maxlength=39."
+            },
+            {
+              "name": "srcip6PrefixLen",
+              "label": "Source Prefix Length",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 1-128 when srcip6 non-empty",
+              "notes": "IPv6 only. HTML maxlength=15."
+            },
+            {
+              "name": "dstip6",
+              "label": "Destination IP (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv6 isGlobalIpv6Address when non-empty",
+              "notes": "IPv6 only. HTML maxlength=39."
+            },
+            {
+              "name": "dstip6PrefixLen",
+              "label": "Destination Prefix Length",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 1-128 when dstip6 non-empty",
+              "notes": "IPv6 only. HTML maxlength=15."
+            },
+            {
+              "name": "sport",
+              "label": "Source Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 0-65536 when non-empty; rejected if >0 and <65535 with ICMP",
+              "notes": "No maxlength attribute."
+            },
+            {
+              "name": "dport",
+              "label": "Destination Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 0-65536 when non-empty; rejected if >0 and <65535 with ICMP",
+              "notes": "No maxlength attribute."
+            },
+            {
+              "name": "rate",
+              "label": "Rate Limit(kb/s)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "required positive integer, multiple of 512",
+              "notes": "No maxlength attribute. Required (empty/<=0 fails LANG_UPLINK_RATE_INVALID; non-multiple of 512 fails LANG_THE_RATE_MUST_MULTIPLE_OF_FOT)."
+            },
+            {
+              "name": "lst",
+              "label": "Computed traffic rule payload",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Computed by Traffic_rule_edit_check: IPv4 -> 'inf=<inf>&protocol0=<protocol0>&IPversion=1&srcip=<v>&srcnetmask=<v>&dstip=<v>&dstnetmask=<v>&sport=<v>&dport=<v>&rate=<v>&direction=<v>'; IPv6 -> 'inf=<inf>&protocol0=<protocol0>&IPversion=2&srcip6=<v>&srcip6PrefixLen=<v>&dstip6=<v>&dstip6PrefixLen=<v>&sport=<v>&dport=<v>&rate=<v>&direction=<v>'. Note original field names are still submitted too."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Dialog form Traffic_rule_edit_form in layer #QoS_Traffic_Rule_flow opened by #Traffic_rule_Add click (Traffic_rule_edit_Page_init() then FMask_init()). No hidden id/action field; only add path implemented. On open JS defaults inf='130816|1', IPversion='1', direction='0', protocol0='2'. #QoS_Traffic_Rule_flow click handler shows/hides IPv4 vs IPv6 rows and when protocol0==0 hides+disables address/port inputs; sport/dport always shown. Submit button Traffic_rule_edit_submit runs Traffic_rule_edit_check (inf non-empty; IPv4/IPv6 address/prefix checks; port 0..65536 and not with ICMP when 1..65534; rate positive multiple of 512) and builds hidden lst. Success callback Traffic_Page_refresh re-fetches initTraffictlPage and closes layer; standard Submit Success alert."
+        },
+        {
+          "id": "qos_traffic_rules_delete",
+          "title": "Delete selected Traffic Control Rules",
+          "action": "boaform/getASPdata/formQosTraffictl",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "lst",
+              "label": "Computed delete list",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Built on #Traffic_rule_del click from selected rows (#QoS_Traffic_Rule_List .td_select): first selected -> 'applysetting#id=<id>' (td0 text), subsequent -> '|<id>'; empty string if none selected. Then #Traffic_Del_form.submit(); success callback Traffic_Page_refresh re-fetches initTraffictlPage."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Traffic_Del_form contains only hidden lst (+ csrfMask). Rows in #QoS_Traffic_Rule_List toggle class td_select on click. Button #Traffic_rule_del label Delete Selected btn-danger; no client confirmation."
+        }
+      ],
+      "notes": "Sidebar: Admin_Sidebar -> LANG_NETWORK -> Others -> Network_QoS_control.js (id net_qos); not in User_Sidebar, so admin only. Page builds 3 cards at load: QoS Config (id QoS_Config_Row), QoS Classification (id QoS_Classification, table QoS_Rule_List), Traffic Control (id Traffic_ctl_row). Dialog buttons #rule_Add (Add), #Traffic_rule_Add (Add), #Traffic_rule_del (Delete Selected), #Total_BW_Limit_Switch (switch) are bound directly with jQuery, not via submit rows. Note QoS_Config_Page_init is called before QoS_Classify_Page_init and QoS_Traffic_Control_Page_init; Queue_Page_init runs inside QoS_Config_Page_init before QoS_Classification markup exists (fine). Auto_Page_generate switch std '2' means all switches in this page use 0/1. JS visibility helpers body(0)/body(1) hide tables without disabling inputs except where explicitly prop('disabled',true). No captured sample responses exist in capture-files/live or capture-files/status-samples for these endpoints."
+    },
+    {
+      "id": "net_route",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Network_Route_control.js",
+      "title": "Route",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/showRipIf",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called on page load (RIP_table_Page_init) and as success callback of any formRip submission. Flat key=value lines parsed with Page_data_obj_init(Page_data, data); Page_data.rip_on populates RIP_Enable switch. Lines whose text contains 'select' are rendered as rows in #Rip_Config_List: id=<name>, columns value split '&' into [interface, receive_mode_text, send_mode_text]; each row also gets hidden input name='<name>' value='1' disabled, enabled when row clicked (td_select). If data=='nolist' or contains no 'select', no rows. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/get_wan_name_list",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Used by rip_if_choose_init(op) for both RIP interface menu and static route interface menu (also used by Network_Time page). Lines split on '&': temp[0]=display name, temp[1]=numeric interface value -> menu option [value,name]. If data=='nolist' returns only default entry: RIP form op!=1 -> [['65535','br0']]; static route dialog op==1 -> [['65535','']]. Called synchronously during Auto_Page_generate. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/showStaticRoute",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by Static_Table_init on page load and after successful formRoute. Parses lines: skips/returns from whole render if a line doesn't contain 'list' substring (early return quirk). Each line '<rowId>=<split0>&<enable>&<destNet>&<subMask>&<nextHop>&<metric>&<ifName>&<ifValue>' (split via '&'). Renders tr id=rowId value=split0 class=justhover name='Static_Route_Select' with td value attributes (enable, destNet, subMask, nextHop, metric, interface) and value2 raw enable/interface values for edit dialog. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/routeList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by Route_Table_init when #Route_Table_show clicked. Builds IP Route Table dialog (#route_table) with columns Destination, Subnet Mask, Gateway, Interface, Metric from each line '<key>=<value[0]>&<value[1]>&<value[2]>&<value[3]>&<value[4]>' (split '&'). If response has no '=' logs and returns. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by global FMask_init(); explicitly called after Auto_Page_generate(Static_Route_Config_List) each time the static route dialog opens, injecting csrfMask into the new form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "rip_enable_set",
+          "title": "Enable/Disable RIP (ripSet)",
+          "action": "boaform/getASPdata/formRip",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "rip_on",
+              "label": "RIP Enable",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Populated from GET showRipIf key rip_on. Card std '2' -> hidden input 0/1."
+            },
+            {
+              "name": "rip_if",
+              "label": "Interface",
+              "type": "select",
+              "required": false,
+              "notes": "Options built by rip_if_choose_init(): first [['65535','br0']] then get_wan_name_list lines parsed as 'name&value' -> [value,name]. On load JS sets rip_if=65535. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "65535",
+              "constraints": "65535 = br0"
+            },
+            {
+              "name": "receive_mode",
+              "label": "Receive Mode",
+              "type": "select",
+              "required": false,
+              "notes": "On load JS sets receive_mode=0. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "None"
+                },
+                {
+                  "value": "1",
+                  "label": "RIP1"
+                },
+                {
+                  "value": "2",
+                  "label": "RIP2"
+                },
+                {
+                  "value": "3",
+                  "label": "Both"
+                }
+              ],
+              "constraints": "0-3"
+            },
+            {
+              "name": "send_mode",
+              "label": "Send Mode",
+              "type": "select",
+              "required": false,
+              "notes": "On load JS sets send_mode=0. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "NONE"
+                },
+                {
+                  "value": "1",
+                  "label": "RIP1"
+                },
+                {
+                  "value": "2",
+                  "label": "RIP2"
+                },
+                {
+                  "value": "4",
+                  "label": "RIP1COMPAT"
+                }
+              ],
+              "constraints": "0,1,2,4"
+            },
+            {
+              "name": "ripSet",
+              "label": "RIP set action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Global_click_monitoring disables all action flags at load (ripSet, ripDel, ripDelAll, ripAdd). #RIP_Enable click handler enables only ripSet, disables others, shows waiting animation and submits #Network_Route_form after 10ms. Disabled flags are not submitted."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form Network_Route_form (ajaxForm; success after_success re-disables flags and re-fetches showRipIf; fail after_fail alerts LANG_ENTRY_ALREADY_EXISTS for 'Entry already exists!' or LANG_THERE_IS_NO_ITEM_SELECTED_TO_DELETE for 'There is no item selected to delete!' and otherwise generic alert). Triggered by clicking switch #RIP_Enable; sends current rip_on, rip_if, receive_mode, send_mode."
+        },
+        {
+          "id": "rip_add",
+          "title": "Add RIP interface entry (ripAdd)",
+          "action": "boaform/getASPdata/formRip",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "rip_on",
+              "label": "RIP Enable",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Populated from GET showRipIf key rip_on. Card std '2' -> hidden input 0/1."
+            },
+            {
+              "name": "rip_if",
+              "label": "Interface",
+              "type": "select",
+              "required": false,
+              "notes": "Options built by rip_if_choose_init(): first [['65535','br0']] then get_wan_name_list lines parsed as 'name&value' -> [value,name]. On load JS sets rip_if=65535. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "65535",
+              "constraints": "65535 = br0"
+            },
+            {
+              "name": "receive_mode",
+              "label": "Receive Mode",
+              "type": "select",
+              "required": false,
+              "notes": "On load JS sets receive_mode=0. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "None"
+                },
+                {
+                  "value": "1",
+                  "label": "RIP1"
+                },
+                {
+                  "value": "2",
+                  "label": "RIP2"
+                },
+                {
+                  "value": "3",
+                  "label": "Both"
+                }
+              ],
+              "constraints": "0-3"
+            },
+            {
+              "name": "send_mode",
+              "label": "Send Mode",
+              "type": "select",
+              "required": false,
+              "notes": "On load JS sets send_mode=0. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "NONE"
+                },
+                {
+                  "value": "1",
+                  "label": "RIP1"
+                },
+                {
+                  "value": "2",
+                  "label": "RIP2"
+                },
+                {
+                  "value": "4",
+                  "label": "RIP1COMPAT"
+                }
+              ],
+              "constraints": "0,1,2,4"
+            },
+            {
+              "name": "ripAdd",
+              "label": "RIP add action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Enabled by check callback enable_add() when Submit button #Rip_Add_submit (label Add) is clicked; other action flags stay disabled and are not submitted. Same form Network_Route_form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Submit button id Rip_Add_submit label LANG_ADD 'Add'. Success/fail callbacks same as formRip above. On load JS sets rip_if=65535, receive_mode=0, send_mode=0."
+        },
+        {
+          "id": "rip_delete_selected",
+          "title": "Delete selected RIP entries (ripDel)",
+          "action": "boaform/getASPdata/formRip",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "rip_on",
+              "label": "RIP Enable",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Populated from GET showRipIf key rip_on. Card std '2' -> hidden input 0/1."
+            },
+            {
+              "name": "rip_if",
+              "label": "Interface",
+              "type": "select",
+              "required": false,
+              "notes": "Options built by rip_if_choose_init(): first [['65535','br0']] then get_wan_name_list lines parsed as 'name&value' -> [value,name]. On load JS sets rip_if=65535. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "65535",
+              "constraints": "65535 = br0"
+            },
+            {
+              "name": "receive_mode",
+              "label": "Receive Mode",
+              "type": "select",
+              "required": false,
+              "notes": "On load JS sets receive_mode=0. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "None"
+                },
+                {
+                  "value": "1",
+                  "label": "RIP1"
+                },
+                {
+                  "value": "2",
+                  "label": "RIP2"
+                },
+                {
+                  "value": "3",
+                  "label": "Both"
+                }
+              ],
+              "constraints": "0-3"
+            },
+            {
+              "name": "send_mode",
+              "label": "Send Mode",
+              "type": "select",
+              "required": false,
+              "notes": "On load JS sets send_mode=0. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "NONE"
+                },
+                {
+                  "value": "1",
+                  "label": "RIP1"
+                },
+                {
+                  "value": "2",
+                  "label": "RIP2"
+                },
+                {
+                  "value": "4",
+                  "label": "RIP1COMPAT"
+                }
+              ],
+              "constraints": "0,1,2,4"
+            },
+            {
+              "name": "<rowName>",
+              "label": "Dynamic row selection marker",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "constraints": "1",
+              "notes": "For each row rendered from showRipIf, a hidden input name='<rowName>' value='1' disabled is inserted; clicking tr[name='RIP_SELECT'] toggles class td_select and enables/disables that input. Enabled row inputs are submitted with the form to indicate selected rows. Name pattern is the row key returned by showRipIf (lines containing 'select')."
+            },
+            {
+              "name": "ripDel",
+              "label": "RIP delete selected flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Enabled by #ripDel click handler; other action flags disabled. Submits #Network_Route_form immediately."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Button #ripDel label Delete Selected. Response failure string 'There is no item selected to delete!' handled. Re-fetches showRipIf on success."
+        },
+        {
+          "id": "rip_delete_all",
+          "title": "Delete all RIP entries (ripDelAll)",
+          "action": "boaform/getASPdata/formRip",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "rip_on",
+              "label": "RIP Enable",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Populated from GET showRipIf key rip_on. Card std '2' -> hidden input 0/1."
+            },
+            {
+              "name": "rip_if",
+              "label": "Interface",
+              "type": "select",
+              "required": false,
+              "notes": "Options built by rip_if_choose_init(): first [['65535','br0']] then get_wan_name_list lines parsed as 'name&value' -> [value,name]. On load JS sets rip_if=65535. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "65535",
+              "constraints": "65535 = br0"
+            },
+            {
+              "name": "receive_mode",
+              "label": "Receive Mode",
+              "type": "select",
+              "required": false,
+              "notes": "On load JS sets receive_mode=0. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "None"
+                },
+                {
+                  "value": "1",
+                  "label": "RIP1"
+                },
+                {
+                  "value": "2",
+                  "label": "RIP2"
+                },
+                {
+                  "value": "3",
+                  "label": "Both"
+                }
+              ],
+              "constraints": "0-3"
+            },
+            {
+              "name": "send_mode",
+              "label": "Send Mode",
+              "type": "select",
+              "required": false,
+              "notes": "On load JS sets send_mode=0. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "0",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "NONE"
+                },
+                {
+                  "value": "1",
+                  "label": "RIP1"
+                },
+                {
+                  "value": "2",
+                  "label": "RIP2"
+                },
+                {
+                  "value": "4",
+                  "label": "RIP1COMPAT"
+                }
+              ],
+              "constraints": "0,1,2,4"
+            },
+            {
+              "name": "ripDelAll",
+              "label": "RIP delete all flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Enabled by #ripDelAll click handler; other action flags disabled. Submits #Network_Route_form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Button #ripDelAll label Delete All btn-danger. Re-fetches showRipIf on success."
+        },
+        {
+          "id": "static_route_add",
+          "title": "Add Static Route (addRoute)",
+          "action": "boaform/getASPdata/formRoute",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "enable",
+              "label": "Enable",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Card std '2' -> hidden input 0/1. Add mode sets '1'; edit mode set from td.enable value2 (raw 0/1). Exempt from hidden-disable logic in Static_Route_check."
+            },
+            {
+              "name": "destNet",
+              "label": "Destination",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "valid host IP (checkHostIP) and (destNet & subMask)==destNet (checkDest)",
+              "notes": "Required; validated even for delRoute. HTML maxlength=15."
+            },
+            {
+              "name": "subMask",
+              "label": "Subnet Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "valid netmask (checkNetmask)",
+              "notes": "Required. HTML maxlength=15."
+            },
+            {
+              "name": "nextHop",
+              "label": "Gateway",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "NOT client-side validated (nextHop validation is commented out)",
+              "notes": "Optional. HTML maxlength=15."
+            },
+            {
+              "name": "metric",
+              "label": "Metric",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 0-16 (checkDigitRange)",
+              "notes": "Required. HTML maxlength=5."
+            },
+            {
+              "name": "interface",
+              "label": "Interface",
+              "type": "select",
+              "required": false,
+              "notes": "Options from rip_if_choose_init(1): first [['65535','']] then get_wan_name_list parsed 'name&value' -> [value,name]. Edit mode option set from td.interface value2. Exempt from hidden-disable logic. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "65535",
+              "constraints": "for add/update must not be 65535"
+            },
+            {
+              "name": "select",
+              "label": "Selected row identifier",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Empty in add mode; in edit/delete mode set to clicked tr's value attribute (row id from showStaticRoute 'value_split[0]' stored on tr value). Always kept enabled in Static_Route_check."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            },
+            {
+              "name": "addRoute",
+              "label": "Add route action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Static_Route_check disables all hidden inputs except names select, enable, interface, csrfMask, then re-enables the input whose name equals the clicked submit button id (addRoute/updateRoute/delRoute). Only that action flag is submitted."
+            },
+            {
+              "name": "updateRoute",
+              "label": "Update route action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Disabled (not submitted) when adding."
+            },
+            {
+              "name": "delRoute",
+              "label": "Delete route action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Disabled (not submitted) when adding."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form Static_Route_Config_form generated inside layer dialog when #Static_Route_Add or a tr[name='Static_Route_Select'] row is clicked (after Auto_Page_generate, FMask_init() adds csrfMask). Add path (#Static_Route_Add click, no .justhover): hides #updateRoute and #delRoute, shows #addRoute, sets enable='1' and interface='65535', select remains ''. Submit button id addRoute label Add; Static_Route_check validates interface != 65535 for add, destNet host IP, subMask netmask, checkDest(destNet,subMask) true rejects, metric 0..16. Success callback Static_Route_success_method closes layer, refreshes showStaticRoute table and re-binds flow_window_init; fail MyAlert('Error'); standard success alert. Dialog layout title LANG_ROUTER_CONFIG."
+        },
+        {
+          "id": "static_route_update",
+          "title": "Update Static Route (updateRoute)",
+          "action": "boaform/getASPdata/formRoute",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "enable",
+              "label": "Enable",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Card std '2' -> hidden input 0/1. Add mode sets '1'; edit mode set from td.enable value2 (raw 0/1). Exempt from hidden-disable logic in Static_Route_check."
+            },
+            {
+              "name": "destNet",
+              "label": "Destination",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "valid host IP (checkHostIP) and (destNet & subMask)==destNet (checkDest)",
+              "notes": "Required; validated even for delRoute. HTML maxlength=15."
+            },
+            {
+              "name": "subMask",
+              "label": "Subnet Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "valid netmask (checkNetmask)",
+              "notes": "Required. HTML maxlength=15."
+            },
+            {
+              "name": "nextHop",
+              "label": "Gateway",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "NOT client-side validated (nextHop validation is commented out)",
+              "notes": "Optional. HTML maxlength=15."
+            },
+            {
+              "name": "metric",
+              "label": "Metric",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 0-16 (checkDigitRange)",
+              "notes": "Required. HTML maxlength=5."
+            },
+            {
+              "name": "interface",
+              "label": "Interface",
+              "type": "select",
+              "required": false,
+              "notes": "Options from rip_if_choose_init(1): first [['65535','']] then get_wan_name_list parsed 'name&value' -> [value,name]. Edit mode option set from td.interface value2. Exempt from hidden-disable logic. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "65535",
+              "constraints": "for add/update must not be 65535"
+            },
+            {
+              "name": "select",
+              "label": "Selected row identifier",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Empty in add mode; in edit/delete mode set to clicked tr's value attribute (row id from showStaticRoute 'value_split[0]' stored on tr value). Always kept enabled in Static_Route_check."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            },
+            {
+              "name": "addRoute",
+              "label": "Add route action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Disabled (not submitted) when editing."
+            },
+            {
+              "name": "updateRoute",
+              "label": "Update route action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Enabled when Submit button #updateRoute clicked."
+            },
+            {
+              "name": "delRoute",
+              "label": "Delete route action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Disabled (not submitted) when updating."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Edit path: clicking row tr[name='Static_Route_Select'] (class justhover) opens layer dialog prefilled from td cells (hidden select = tr value attr; enable/interface from td value2; destNet/subMask/nextHop/metric from cell text), hides addRoute, shows updateRoute and delRoute (#delRoute is hidden in add path only; row click does not hide it). Submit button #updateRoute label 'Submit' (wan_submit); same Static_Route_check validation including (destNet & subMask)==destNet and interface != 65535. Success Static_Route_success_method closes layer & refreshes table."
+        },
+        {
+          "id": "static_route_delete",
+          "title": "Delete Static Route (delRoute)",
+          "action": "boaform/getASPdata/formRoute",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "enable",
+              "label": "Enable",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Card std '2' -> hidden input 0/1. Add mode sets '1'; edit mode set from td.enable value2 (raw 0/1). Exempt from hidden-disable logic in Static_Route_check."
+            },
+            {
+              "name": "destNet",
+              "label": "Destination",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "valid host IP (checkHostIP) and (destNet & subMask)==destNet (checkDest)",
+              "notes": "Required; validated even for delRoute. HTML maxlength=15."
+            },
+            {
+              "name": "subMask",
+              "label": "Subnet Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "valid netmask (checkNetmask)",
+              "notes": "Required. HTML maxlength=15."
+            },
+            {
+              "name": "nextHop",
+              "label": "Gateway",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "NOT client-side validated (nextHop validation is commented out)",
+              "notes": "Optional. HTML maxlength=15."
+            },
+            {
+              "name": "metric",
+              "label": "Metric",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "integer 0-16 (checkDigitRange)",
+              "notes": "Required. HTML maxlength=5."
+            },
+            {
+              "name": "interface",
+              "label": "Interface",
+              "type": "select",
+              "required": false,
+              "notes": "Options from rip_if_choose_init(1): first [['65535','']] then get_wan_name_list parsed 'name&value' -> [value,name]. Edit mode option set from td.interface value2. Exempt from hidden-disable logic. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "default": "65535",
+              "constraints": "for add/update must not be 65535"
+            },
+            {
+              "name": "select",
+              "label": "Selected row identifier",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Empty in add mode; in edit/delete mode set to clicked tr's value attribute (row id from showStaticRoute 'value_split[0]' stored on tr value). Always kept enabled in Static_Route_check."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            },
+            {
+              "name": "addRoute",
+              "label": "Add route action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Disabled when deleting."
+            },
+            {
+              "name": "updateRoute",
+              "label": "Update route action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Disabled when deleting."
+            },
+            {
+              "name": "delRoute",
+              "label": "Delete route action flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Enabled when Delete button #delRoute clicked."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Opened in edit dialog via row click; Delete button id delRoute label 'Delete' (wan_del) btn-danger. Static_Route_check still validates destNet/subMask/checkDest/metric for delRoute (interface != 65535 check only applies to addRoute/updateRoute); select carries row identifier. Success closes layer & refreshes table."
+        }
+      ],
+      "notes": "Sidebar: Admin_Sidebar -> LANG_NETWORK -> Others -> Network_Route_control.js (id net_route); not in User_Sidebar (admin only). Page has two card sections built by Network_Route_Page_List_init: (1) Network_Route_row LANG_RIP with form Network_Route_form, RIP interface add controls, table #Rip_Config_List with th Interface/Receive Mode/Send Mode and buttons #ripDel / #ripDelAll; (2) Network_Static_Route_row LANG_STATIC_ROUTER with table #Static_Route_List columns Status/Destination/Subnet Mask/Gateway/Metric/Interface and buttons #Static_Route_Add and #Route_Table_show (Show Routes). Note #Route_Table_show triggers GET routeList and opens read-only dialog. Card heading data[2]='2' gives switch std 0/1. No live samples captured for these endpoints."
+    },
+    {
+      "id": "net_time",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Network_Time_control.js",
+      "title": "Time",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/Network_Time_Page_init",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called on page load and again by Time_tip_reload() as success callback of formTimezone. Returns key=value lines including time_tips plus form values ntpEnabled, tmzone, dstEnabled, ntpServerHost1, ntpServerOther1, ntpServerHost2, ntpServerOther2, if_type, if_wan, interval. Values pushed into form via set_obj_data_to_html; #Time_tips initially shows LANG_CURRENT_TIME + ' | ' + time_tips, after reload only time_tips. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/timeZoneList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by time_zone_choose_init() to build tmzone menu options. Each line split on '=': label=before '=', value=after '='; option pair [value,label]. Returns 'nolist' -> empty option list. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/get_wan_name_list",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by wan_syn_choose_init() to build if_wan menu options. Lines split on '&': display name=temp[0], value=temp[1] -> option [value,name]. Returns 'nolist' -> empty. Options get CSS class wan_syn_choose and are filtered client-side against syn_type_map[if_type] substring match. No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token via global FMask_init(); injected as hidden csrfMask in Time_form."
+        }
+      ],
+      "actions": [
+        {
+          "id": "time_config_save",
+          "title": "Time / SNTP configuration (formTimezone)",
+          "action": "boaform/getASPdata/formTimezone",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "ntpEnabled",
+              "label": "Enable SNTP Client Update",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Populated from init Network_Time_Page_init. Card std '2' -> 0/1. When 0, Global_click_monitoring slideUp()s following rows AND sets disabled=true on all inputs in rows after the switch table; when 1 re-shows and sets disabled=false."
+            },
+            {
+              "name": "tmzone",
+              "label": "Time Zone Select",
+              "type": "select",
+              "required": false,
+              "notes": "Options from GET timeZoneList: lines 'label=value' become option value=after '=', label=before '='. Populated from init tmzone (export snapshot shows NTP_TIMEZONE_DB_INDEX=232). Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "constraints": "dynamic option value/label from timeZoneList"
+            },
+            {
+              "name": "dstEnabled",
+              "label": "Enable Daylight Saving Time",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "0/1 from init (export shows DST_ENABLED=1)."
+            },
+            {
+              "name": "ntpServerHost1",
+              "label": "NTP Primary Time Server",
+              "type": "select",
+              "required": false,
+              "notes": "On load Global_click_monitoring loops .ntp_server_host_1 options: if stored ntpServerHost1 differs from option values, when it reaches option 'Other' it copies stored value into ntpServerOther1 and clicks 'Other' (custom host display logic). Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "time.windows.com",
+                  "label": "time.windows.com"
+                },
+                {
+                  "value": "time.nist.gov",
+                  "label": "time.nist.gov"
+                },
+                {
+                  "value": "clock.fmt.he.net",
+                  "label": "clock.fmt.he.net"
+                },
+                {
+                  "value": "clock.nyc.he.net",
+                  "label": "clock.nyc.he.net"
+                },
+                {
+                  "value": "clock.sjc.he.net",
+                  "label": "clock.sjc.he.net"
+                },
+                {
+                  "value": "clock.via.net",
+                  "label": "clock.via.net"
+                },
+                {
+                  "value": "ntp1.tummy.com",
+                  "label": "ntp1.tummy.com"
+                },
+                {
+                  "value": "time.cachenetworks.com",
+                  "label": "time.cachenetworks.com"
+                },
+                {
+                  "value": "time.google.com",
+                  "label": "time.google.com"
+                },
+                {
+                  "value": "time1.google.com",
+                  "label": "time1.google.com"
+                },
+                {
+                  "value": "Other",
+                  "label": "Other"
+                }
+              ],
+              "constraints": "preset host or 'Other'"
+            },
+            {
+              "name": "ntpServerOther1",
+              "label": "Other primary NTP server",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "required non-empty when ntpEnabled=1 and ntpServerHost1=='Other'; !sji_checkntp_host (rejects ; & |)",
+              "notes": "Row shown only when ntpEnabled=1 and ntpServerHost1=='Other' (slideDown/slideUp). Validation alerts LANG_NTP_SERVER_OTHER1 / LANG_ILLEGAL_CHARACTER. HTML maxlength=29."
+            },
+            {
+              "name": "ntpServerHost2",
+              "label": "NTP Standby Time Server",
+              "type": "select",
+              "required": false,
+              "notes": "Same custom-host -> Other remapping logic using .ntp_server_host_2 / ntpServerOther2. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "",
+                  "label": "none"
+                },
+                {
+                  "value": "time.windows.com",
+                  "label": "time.windows.com"
+                },
+                {
+                  "value": "time.nist.gov",
+                  "label": "time.nist.gov"
+                },
+                {
+                  "value": "clock.fmt.he.net",
+                  "label": "clock.fmt.he.net"
+                },
+                {
+                  "value": "clock.nyc.he.net",
+                  "label": "clock.nyc.he.net"
+                },
+                {
+                  "value": "clock.sjc.he.net",
+                  "label": "clock.sjc.he.net"
+                },
+                {
+                  "value": "clock.via.net",
+                  "label": "clock.via.net"
+                },
+                {
+                  "value": "ntp1.tummy.com",
+                  "label": "ntp1.tummy.com"
+                },
+                {
+                  "value": "time.cachenetworks.com",
+                  "label": "time.cachenetworks.com"
+                },
+                {
+                  "value": "time.google.com",
+                  "label": "time.google.com"
+                },
+                {
+                  "value": "time1.google.com",
+                  "label": "time1.google.com"
+                },
+                {
+                  "value": "Other",
+                  "label": "Other"
+                }
+              ],
+              "constraints": "'' (none), preset host, or 'Other'"
+            },
+            {
+              "name": "ntpServerOther2",
+              "label": "Other standby NTP server",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "required non-empty when ntpEnabled=1 and ntpServerHost2=='Other'; !sji_checkntp_host (rejects ; & |)",
+              "notes": "Row shown only when ntpEnabled=1 and ntpServerHost2=='Other'. Validation alerts LANG_NTP_SERVER_OTHER2 / LANG_ILLEGAL_CHARACTER. HTML maxlength=29."
+            },
+            {
+              "name": "if_type",
+              "label": "Sync Channel",
+              "type": "select",
+              "required": false,
+              "notes": "syn_type_map maps 0 INTERNET,1 VOICE,2 TR069,3 Other. Dropdown item class 'synchronizing_type'; on click JS after 50ms clicks first visible .wan_syn_choose option or clears #wan_syn_choose_Link text and if_wan value ''. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "INTERNET"
+                },
+                {
+                  "value": "1",
+                  "label": "VOICE"
+                },
+                {
+                  "value": "2",
+                  "label": "TR069"
+                },
+                {
+                  "value": "3",
+                  "label": "Other"
+                }
+              ],
+              "constraints": "0-3"
+            },
+            {
+              "name": "if_wan",
+              "label": "Sync with WAN",
+              "type": "select",
+              "required": false,
+              "notes": "Options from get_wan_name_list ('name&value' -> [value,name]), class wan_syn_choose. On every container click, each option is hidden unless its label text contains syn_type_map[if_type] substring; if no match, dropdown text is hidden/cleared and if_wan hidden input set to ''. Rendered by Auto_Page_generate as a dropdown menu that writes the selected value into a hidden input with this name.",
+              "constraints": "dynamic options from get_wan_name_list"
+            },
+            {
+              "name": "interval",
+              "label": "Interval",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "when ntpEnabled=1: non-zero and numeric sji_checknum (/^[0-9]+$/)",
+              "notes": "Validation alerts LANG_INTERVAL_SHOULD_NOT_BE_0 / LANG_ILLEGAL_CHARACTER. Export snapshot NTP_INTERVAL=86400. HTML maxlength=8."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form id Time_form (string in form row uses method=\"POST\" uppercase). Submit button Time_Page_Submit check check_Time_Page_row (validates ntpServerOther1/2 if Other, interval != 0 and numeric when ntpEnabled=='1'). ajaxForm success callback Time_tip_reload: re-fetches Network_Time_Page_init into Time_page_data and sets #Time_tips text to time_page_data['time_tips']; fail no callback; standard success alert LANG_SUBMIT_SUCCESS. Global_click_monitoring binds click handler on .container-fluid (toggles Other row visibility and ntpEnabled disable state, filters WAN options) and triggers a synthetic click on load. Note row-level input disable when ntpEnabled=0 means disabled fields are omitted from POST."
+        }
+      ],
+      "notes": "Sidebar: Admin_Sidebar -> LANG_NETWORK -> Others -> Network_Time_control.js (id net_time) AND User_Sidebar -> LANG_NETWORK -> Others -> Network_Time_control.js (id net_time), so access admin+user (also visible to subadmin via Admin_Sidebar blacklist logic). Page title LANG_TIME. Card id Time_Page_row, heading LANG_TIMER_CONFIG. Rows: tips #Time_tips, form Time_form with switch/menus/text/submit. syn_type_map and Global_click_monitoring UI quirks noted above. No live sample responses captured for these endpoints."
+    },
+    {
+      "id": "net_tr069",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Network_TR069_control.js",
+      "title": "TR069",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/Network_TR069_Page_init",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called on page load and after successful CA certificate upload/delete. Returns flat key=value lines used by set_obj_data_to_html: acsCwmpFlag, acsURL, acsUser, acsPwd, certauth, inform, informInterval, connReqUser, connReqPwd, loid, password, gponsn, snpassword, stun_enable, stunsvraddr, stunsvrport, stunsvruname, stunsvrupasswd, plus CA_file_Del ('1' => show #CA_file_Del delete button; otherwise hidden). No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/cwmpBlockList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called by Cwmp_Acl_List_init() on load and as part of ACL_Add_success after ACL add/delete. Iterates response keys containing substring 'rml'; each value 'ip&mask' renders a row in #Cwmp_Acl_List with columns IP and mask plus hidden input name='<key>' (empty value). Row click toggles .td_select and sets that input value '1' (selected) / '0' (deselected). No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/cwmpBlockMode",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called on load after Cwmp_Acl_List_init. Parses key CwmpAclMd; if CwmpAclMd != '1' removes #Cwmp_Acl_row from DOM (hides entire Cwmp WAN ACL section). No live sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token via global FMask_init(); injected into every TR069 page form (TR069_form, LOID_form, GPON_SN_form, STUN_form, Cwmp_Acl_list_form, CA_Upload_form, CA_File_Del_form) and into dynamically created dialog forms after FMask_init() calls."
+        }
+      ],
+      "actions": [
+        {
+          "id": "tr069_client_config",
+          "title": "TR069 Client Configuration (formTR069Config)",
+          "action": "boaform/getASPdata/formTR069Config",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "acsCwmpFlag",
+              "label": "Enable TR069",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Populated from Network_TR069_Page_init. Card std '2' -> 0/1. When 0, Global_click_monitoring slideUp()s all following rows (does not disable inputs)."
+            },
+            {
+              "name": "acsURL",
+              "label": "Server URL (ACS URL)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "length <=256; isInvalidInput(acsURL) or sji_checkntp_host(acsURL) rejected",
+              "notes": "Validation error LANG_NET_TR069_ERROR_1. No explicit non-empty check in JS (only >256/illegal chars). HTML maxlength=256."
+            },
+            {
+              "name": "acsUser",
+              "label": "Username (ACS username)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "length <=256; !isInvalidInput",
+              "notes": "Error LANG_NET_TR069_ERROR_3. HTML maxlength=256."
+            },
+            {
+              "name": "acsPwd",
+              "label": "Password (ACS password)",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "length <=256; !isInvalidInput",
+              "notes": "Error LANG_NET_TR069_ERROR_4 (length alert text mistakenly says 'sysName'). HTML maxlength=256."
+            },
+            {
+              "name": "certauth",
+              "label": "Enable Certificate",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "0/1 from init."
+            },
+            {
+              "name": "inform",
+              "label": "Periodic Report",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "0/1 from init. When 0, Global_click_monitoring hides Periodic_reporting_interval row."
+            },
+            {
+              "name": "informInterval",
+              "label": "Periodic Report Interval",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "digits only sji_checknum (/^[0-9]+$/), non-empty",
+              "notes": "Error LANG_NET_TR069_ERROR_2. Row shown only when acsCwmpFlag=1 and inform=1. HTML maxlength=10."
+            },
+            {
+              "name": "connReqUser",
+              "label": "Connect Request Username",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "length <=256; !isInvalidInput",
+              "notes": "Error LANG_NET_TR069_ERROR_5. HTML maxlength=256."
+            },
+            {
+              "name": "connReqPwd",
+              "label": "Connect Request Password",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "length <=256; !isInvalidInput",
+              "notes": "Error LANG_NET_TR069_ERROR_6. HTML maxlength=256."
+            },
+            {
+              "name": "applyTr069Config",
+              "label": "Apply flag",
+              "type": "hidden",
+              "default": "1",
+              "required": false,
+              "notes": "Constant hidden flag sent with TR069 client config."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form TR069_form (ajaxForm, no success callback beyond standard Submit Success alert; fail message via L(data)). Submit button TR069_Client_Submit check chekc_TR069_Client_row: acsURL len<=256 and isInvalidInput or sji_checkntp_host rejected; informInterval sji_checknum; acsUser/acsPwd/connReqUser/connReqPwd len<=256 and !isInvalidInput. Global_click_monitoring toggles visibility: acsCwmpFlag=='0' slideUps all following rows, else slideDowns all except Periodic_reporting_interval_Table; interval row hidden when inform=='0' or acsCwmpFlag!='1'."
+        },
+        {
+          "id": "tr069_loid_config",
+          "title": "LOID Config (formUserReg)",
+          "action": "boaform/getASPdata/formUserReg",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "loid",
+              "label": "LOID",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "sji_checkpppacc(loid,1,24): 1-24 chars from [A-Za-z0-9.:-_ /@!~#$%^&*()+=?><]",
+              "notes": "Required; validation error LANG_LLID_CONFIG_ERR_1 + LOID value prefix. HTML maxlength=24."
+            },
+            {
+              "name": "password",
+              "label": "Password",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "sji_checkpppacc(password,0,24): 0-24 chars same allowed set",
+              "notes": "Validation error LANG_LLID_CONFIG_ERR_2. No hidden action/flag field; form submits only loid, password, csrfMask. HTML maxlength=24."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Section id #LOID_Config_row heading LANG_LLID_CONFIG 'LOID Config'. Form LOID_form; submit button LOID_Submit check check_LOID_Config_row; no success callback (standard Submit Success alert). Export snapshot has LOID, LOID_PASSWD config keys."
+        },
+        {
+          "id": "tr069_gpon_sn_password",
+          "title": "PonPwd Config (formUserReg2)",
+          "action": "boaform/getASPdata/formUserReg2",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "gponsn",
+              "label": "GPON SN",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "display-only, rendered disabled",
+              "notes": "Rendered with disabled attribute (D[5]='disabled'), so browser does not submit it; populated from init gponsn. HTML maxlength=24."
+            },
+            {
+              "name": "snpassword",
+              "label": "Password",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "required sji_checkpppacc(snpassword,1,36): 1-36 chars from allowed pppacc set",
+              "notes": "Validation error LANG_LLID_CONFIG_ERR_3. No hidden action flag. HTML maxlength=36."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Section id #PWD_Config_row heading LANG_PLOAM_CONFIG 'PonPwd Config'. Form GPON_SN_form; submit button GPON_SN_Submit check check_PWD_Config_row; no success callback."
+        },
+        {
+          "id": "tr069_ca_cert_upload",
+          "title": "Upload Trusted CA Certificate (formTR069CACert)",
+          "action": "boaform/getASPdata/formTR069CACert",
+          "method": "POST",
+          "enctype": "multipart",
+          "fields": [
+            {
+              "name": "binary",
+              "label": "Choose File (CA certificate file)",
+              "type": "file",
+              "default": "",
+              "required": false,
+              "constraints": "no client-side validation of filename/type/size",
+              "notes": "Input id='upgrade_file' name='binary' inside raw HTML form CA_Upload_form. Form tag has no enctype attribute, but it is submitted via jQuery ajaxForm plugin, which detects enabled file input and uses multipart/form-data (FormData if fileAPI+FormData supported, otherwise hidden iframe multipart fallback)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "",
+              "notes": "Appended by global FMask_init() to CA_Upload_form as to every form except login_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Section #CA_Upload_row heading LANG_TRUSTED_CA_CERTIFICATE. Raw HTML generated by upload_ca_cert_page_init(): CA_Upload_form with file input and separate button #CA_file_Upload_Submit (label LANG_CERTIFICATE_IMPORT). Click shows #waiting_animation, sets $.ajaxSettings.async=true, calls $('#CA_Upload_form').submit(); ajaxForm handler posts and on response text exactly 'success': FMask_init(), re-fetch Network_TR069_Page_init, check_CA_file_exist(), reset CA_Upload_form, hide waiting, MyAlert(LANG_UPLOAD_SUCCESS); otherwise MyAlert('ERROR') and console.log(data) (waiting not explicitly hidden on error). Marked destructive conservatively because it changes ACS TLS trust material."
+        },
+        {
+          "id": "tr069_ca_cert_delete",
+          "title": "Delete uploaded TR069 CA Certificate (formTR069CACertDel)",
+          "action": "boaform/getASPdata/formTR069CACertDel",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "",
+              "notes": "Appended by FMask_init() to CA_File_Del_form."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Exact HTML attribute quirk: form id CA_File_Del_form action=\"boaform/getASPdata/formTR069CACertDel\" (NO leading slash, unlike all other forms; relative URL resolution depends on page URL; canonical path assumed /boaform/getASPdata/formTR069CACertDel). No form fields beyond csrfMask. Button #CA_file_Del (label LANG_DELETE_CERT) wrapped in display:none div, shown by check_CA_file_exist() only when Network_TR069_obj['CA_file_Del']=='1'. Click shows waiting and submits CA_File_Del_form via ajaxForm. Response 'success': FMask_init(), re-fetch Network_TR069_Page_init, check_CA_file_exist(), reset CA_Upload_form, hide waiting, MyAlert(LANG_DELETE_SUCCESS); else MyAlert('ERROR')."
+        },
+        {
+          "id": "tr069_stun_config",
+          "title": "STUN Config (formTR069ConfigStun)",
+          "action": "boaform/getASPdata/formTR069ConfigStun",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "stun_enable",
+              "label": "Enable STUN",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Populated from init. Card std '2' -> 0/1. When 0, following STUN rows slideUp() (inputs not disabled)."
+            },
+            {
+              "name": "stunsvraddr",
+              "label": "Server URL",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "length <=256; must match sji_checkhttpurl regex (optional http(s)://, IPv4 or hostname with >=2 dots, optional :port and /path); empty is rejected",
+              "notes": "Error messages literal English strings. Regex requires non-empty valid URL even if stun_enable=0. HTML maxlength=256."
+            },
+            {
+              "name": "stunsvrport",
+              "label": "Server Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty integer 0-65535 (sji_checkdigitrange); empty allowed",
+              "notes": "swal_check_warning on invalid. HTML maxlength=8."
+            },
+            {
+              "name": "stunsvruname",
+              "label": "STUN Username",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "length <=256; !isInvalidInput",
+              "notes": "Error message says range [0-256]. HTML maxlength=256."
+            },
+            {
+              "name": "stunsvrupasswd",
+              "label": "STUN Password",
+              "type": "password",
+              "default": "",
+              "required": false,
+              "constraints": "length <=256; !isInvalidInput",
+              "notes": "Error message says range [0-256]. HTML maxlength=256."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Section #STUN_Config_row heading LANG_STUN_CONFIG. Form STUN_form; submit button STUN_Submit check check_STUN_Config_row. Global_click_monitoring slides up/down STUN rows based on stun_enable (does not disable inputs). Export snapshot has TR111_STUNENABLE/TR111_STUNSERVERADDR/TR111_STUNSERVERPORT=3478/TR111_STUNUSERNAME/TR111_STUNPASSWORD keys."
+        },
+        {
+          "id": "tr069_acl_add",
+          "title": "Add TR069 WAN ACL entry (formCwmpBlock action=add)",
+          "action": "boaform/getASPdata/formCwmpBlock",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "cwmpaclIpaddr",
+              "label": "IP Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "optional; if non-empty must pass sji_checkvip (IPv4, first octet 1-255, last octet 1-254, not 127.x)",
+              "notes": "No maxlength attribute; error LANG_IP_ADDRESS + ' ' + LANG_IS_INVALID."
+            },
+            {
+              "name": "cwmpaclMaskbit",
+              "label": "Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "required integer 1-32 (sji_checkdigitrange)",
+              "notes": "No maxlength attribute; error LANG_MASK + ' ' + LANG_IS_INVALID."
+            },
+            {
+              "name": "action",
+              "label": "Action flag",
+              "type": "hidden",
+              "default": "add",
+              "required": false,
+              "notes": "Constant 'add' in dialog add form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "ACL section #Cwmp_Acl_row only present when cwmpBlockMode returns CwmpAclMd=='1'. #Cwmp_Acl_Add button click constructs layer dialog via flow_table_generate({id:'Cwmp_Acl_Page_Add', name:'Cwmp WAN Acl Configuration'}) + Auto_Page_generate(Cwmp_Acl_Add_page) + FMask_init(); form id Cwmp_Acl_Add_form; submit button Add_submit label Add check ACL_Add_check. Success callback ACL_Add_success: Cwmp_Acl_List_init() (re-fetch cwmpBlockList) + $('.layui-layer-close2').click(); standard Submit Success alert."
+        },
+        {
+          "id": "tr069_acl_delete",
+          "title": "Delete selected TR069 WAN ACL entries (formCwmpBlock action=delete)",
+          "action": "boaform/getASPdata/formCwmpBlock",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action flag",
+              "type": "hidden",
+              "default": "delete",
+              "required": false,
+              "notes": "Constant 'delete' in Cwmp_Acl_list_form."
+            },
+            {
+              "name": "<rmlKey>",
+              "label": "Dynamic ACL row selection marker",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "One hidden input per cwmpBlockList entry whose key contains 'rml' (e.g. 'rml...'): name=<responseKey>, value initially ''. Clicking row toggles td_select and sets its hidden input value '1' when selected / '0' when deselected. All row inputs are submitted with form."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected as hidden input into every form (except login_form) by global FMask_init(); value fetched from GET boaform/getASPdata/FMask. Refreshed on page load, dialog open, and after ajaxForm responses."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Form Cwmp_Acl_list_form rendered in row 6; hidden action=delete. Button #Cwmp_Acl_Del (label Delete Selected btn-danger) click handler bound in Global_click_monitoring: shows waiting animation, sets $.ajaxSettings.async=true, submits #Cwmp_Acl_list_form. Success callback ACL_Add_success (re-fetch cwmpBlockList + close layer); standard Submit Success alert. Form is ajaxForm."
+        }
+      ],
+      "notes": "Sidebar: Admin_Sidebar -> LANG_NETWORK -> Others -> Network_TR069_control.js (id net_tr069) AND User_Sidebar -> LANG_NETWORK -> Others -> Network_TR069_control.js (id net_tr069), so access admin+user. Page title LANG_TR069. TR069_Client_Page has length 6 sections rendered via Auto_Page_generate(TR069_Client_Page, '200px'): 1 #TR069_Client_row, 2 #LOID_Config_row, 3 #PWD_Config_row, 4 #CA_Upload_row (raw HTML), 5 #STUN_Config_row, 6 Cwmp_Acl_row (#Cwmp_Acl_row) appended conditionally. All card rows have data[2]='2' so switches use 0/1. Global_click_monitoring toggles visibility of TR069/STUN fields and binds #Cwmp_Acl_Del; triggered on load. Document ready order: Auto_Page_generate -> Network_TR069_Page_init -> check_CA_file_exist -> set_obj_data_to_html -> CA_File_Page_init -> Cwmp_Acl_Add_Config_window_init -> Cwmp_Acl_List_init -> cwmpBlockMode check -> Global_click_monitoring -> ajaxForm handlers for CA_Upload_form/CA_File_Del_form. No live samples captured for TR069 endpoints (only get_tr096_status sample exists, used by Status_WAN not this page)."
+    }
+  ]
+}

@@ -1,0 +1,2177 @@
+{
+  "group": "security",
+  "pages": [
+    {
+      "id": "sec_fw",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Security_Firewall_control.js",
+      "title": "Firewall",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/initPageFirewall",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/initPageFirewall',5,0,0,0) inside Firewall_Page_init() on document ready and again in the formFirewall success callback. Page_data_obj_init() parses key=value lines into FIREWLALL_CONFIG_DATA (sic); set_obj_data_to_html() fills FirewallLevel (dropdown) and DosEnable (switch). Expected keys: FirewallLevel, DosEnable. No sample captured in capture-files/live or capture-files/status-samples."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), page init, and after every ajaxForm response). Token value is placed in hidden input name='csrfMask' inside every form. Called at end of Firewall_Page_init()."
+        }
+      ],
+      "actions": [
+        {
+          "id": "firewall_save",
+          "title": "Save Firewall Level and Attack Protection (Security Classify Configuration)",
+          "action": "boaform/getASPdata/formFirewall",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "FirewallLevel",
+              "label": "Select Firewall Level",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Low"
+                },
+                {
+                  "value": "2",
+                  "label": "High"
+                }
+              ],
+              "required": false,
+              "constraints": "0 (Low) or 2 (High); no value 1/Medium option exists in live JS",
+              "notes": "Row ['menu','firewall_security_level',LANG_SELECT_FIREWALL_LEVEL,'FirewallLevel',[...]] renders a Bootstrap dropdown plus hidden input name=FirewallLevel. Prefilled from initPageFirewall by set_obj_data_to_html(). No client validation."
+            },
+            {
+              "name": "DosEnable",
+              "label": "Attack Protection",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Row ['switch','enable_attack_protection',LANG_ATTACK_PROTECTION_CONFIG,'DosEnable']; checkbox id=enable_attack_protection (no name) plus hidden input name=DosEnable. Card switch_std=2 (card row data[2]='2') so checked sets '1', unchecked sets '0'. Prefilled from initPageFirewall."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Submitted by button #FIREWALL_PAGE_SUBMIT (row ['submit','FIREWALL_PAGE_SUBMIT'], label 'Submit') whose click handler calls $('#FIREWALL_PAGE_FORM').submit(). Form FIREWALL_PAGE_FORM is ajaxForm=1 with success callback Firewall_Page_init: on response 'success' re-runs GET initPageFirewall and shows MyAlert('Submit Success'); on any other response shows MyAlert(L(data)) if data is a lang key, otherwise console.log(data). No confirmation dialog, no preceding POST needed (GET init done at page load)."
+        }
+      ],
+      "notes": "Security_Firewall_control.js is tiny and only exposes two settings: firewall level (Low=0, High=2; medium value 1 not exposed in live UI) and DoS/attack protection switch. Card heading LANG_SECURITY_CLASSIFY = 'Security Classify Configuration'. No add/delete lists, no destructive actions. Note the JS variable name typo FIREWLALL_CONFIG_DATA."
+    },
+    {
+      "id": "sec_mac",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Security_MAC_Filter_control.js",
+      "title": "MAC Filtering",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/rteMacFilterStatus",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/rteMacFilterStatus',5,0,0,0) in CONFIG_PAGE_INIT() on ready. Page_data_obj_init() parses key=value lines into MAC_CONFIG_DATA; set_obj_data_to_html() fills EnableMac and macFilterMode. If MAC_CONFIG_DATA.EnableMac == '0', macFilterMode hidden value is forced to '0'. Expected keys: EnableMac, macFilterMode. No sample captured in capture-files/live or capture-files/status-samples."
+        },
+        {
+          "path": "boaform/getASPdata/rteMacFilterList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/rteMacFilterList',5,0,0,0) in MAC_TBL_INIT() on ready, after every successful rule add/delete, and after changing filter-mode buttons. Response is key=value lines with list_num=<count> plus indexN=<amp-delimited nested pairs>, parsed with nest_obj_init(): e.g. index0=Mac_Addr=00-11-22-33-44-55&mac_type=0. JS reads fields Mac_Addr and mac_type; table renders only entries whose mac_type equals the selected mode; list_num=='16' blocks adding (max 16 entries total). No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), page init, and after every ajaxForm response). Token value is placed in hidden input name='csrfMask' inside every form. Called at end of CONFIG_PAGE_INIT() and MAC_TBL_INIT() and after popup creation."
+        }
+      ],
+      "actions": [
+        {
+          "id": "mac_filter_config_save",
+          "title": "Save MAC Filtering Enable and Mode",
+          "action": "boaform/getASPdata/formRteMacFilter",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "EnableMac",
+              "label": "Enable MAC Address Filtering",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Row ['switch','MAC_ENABLE',LANG_MAC_FILTER_ENABLE,'EnableMac']; checkbox id=MAC_ENABLE plus hidden input name=EnableMac; switch_std=2 (card row data[2]='2'). Prefilled from rteMacFilterStatus. Clicking toggles macFilterMode row visibility via #MAC_FILTER_CONFIG_ROW click handler (body(0) when hidden value '0', body(1) otherwise; initial $('#MAC_FILTER_CONFIG_ROW').click() applies it). Hiding is CSS-only; macFilterMode remains enabled and is submitted."
+            },
+            {
+              "name": "macFilterMode",
+              "label": "Filtering Mode",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "BlackList"
+                },
+                {
+                  "value": "1",
+                  "label": "WhiteList"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1; forced to '0' on load when EnableMac=='0'",
+              "notes": "Row ['menu','Filter_Mode',LANG_FILTER_MODE,'macFilterMode',...]; dropdown toggle id=Filter_Mode_Link plus hidden input name=macFilterMode. Prefilled from rteMacFilterStatus. Clicking a .Filter_Mode dropdown item triggers synbtn(), which copies the new value to the rule-table hidden mac_type and re-runs MAC_TBL_INIT()."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form MAC_FILTER_CONFIG_FORM ajaxForm=1 with no explicit success callback (generic ajaxForm_init): on response 'success' shows MyAlert('Submit Success') and refreshes FMask; otherwise shows MyAlert(L(data)) if a lang key matches. Submit button #MAC_config_submit (label 'Submit' from wan_submit). Does not reload the rule table (unless user changed mode dropdown locally, which triggers MAC_TBL_INIT via synbtn)."
+        },
+        {
+          "id": "mac_filter_rule_add",
+          "title": "Add MAC Filter Rule (MAC Add dialog)",
+          "action": "boaform/getASPdata/formRteMacFilter",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "ad",
+              "required": false,
+              "notes": "Hidden in form MAC_Flow_TBL_Form; 'ad' = add rule."
+            },
+            {
+              "name": "Mac_Addr",
+              "label": "MAC",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "maxlength 17; non-empty; sji_checkmac regex /^([0-9a-fA-F]{2}(:|-)){5}[0-9a-fA-F]{2}$/ (colon or hyphen separated); must not duplicate Mac_Addr among entries of current mac_type (case-sensitive string compare, LANG_RULE_ALREADY_EXISTS); add blocked when MAC_TBL_DATA.list_num=='16' (LANG_THE_MAXIMUM_NUMBER_OF_ENTRIES_ARE_16)",
+              "notes": "Text row id MAC_INPUT name=Mac_Addr placeholder 'MAC e.g:00-11-22-33-44-55'. Validated by MAC_check() on #Flow_Page_submit click via submit row ['submit','Flow_Page_submit',MAC_check]. Empty warning LANG_INVALID_MAC_ADDR_SHOULD_NOT_EMPTY; invalid warning 'MAC is invalid'."
+            },
+            {
+              "name": "mac_type",
+              "label": "Filtering Mode",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 (BlackList) or 1 (WhiteList)",
+              "notes": "Set to MAC_TBL_PM.mac_type.val() when flow_window_show() builds the dialog (current displayed filter mode)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by #MAC_Add click -> flow_window_show(): layer popup id MAC_flow_page title 'MAC Add' width 500px height 300px. Form MAC_Flow_TBL_Form is ajaxForm=1 with success callback after_flow_success: on 'success' calls MAC_TBL_INIT() (re-GET rule list), closes popup via $('.layui-layer-close2').click(), and generic ajaxForm_init shows 'Submit Success'; other response shows MyAlert(L(data)) if defined. #Flow_Page_submit label default 'Submit'."
+        },
+        {
+          "id": "mac_filter_rule_delete",
+          "title": "Delete Selected MAC Filter Rule",
+          "action": "boaform/getASPdata/formRteMacFilter",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "mac_type",
+              "label": "Filtering Mode",
+              "type": "radio",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "BlackList"
+                },
+                {
+                  "value": "1",
+                  "label": "WhiteList"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "btn-group row ['btn-group','Mac_type_choose_to_show',LANG_FILTER_MODE,'mac_type',[...]]; buttons ids Mac_type_choose_to_show0/1 plus hidden input name=mac_type. Initialized from MAC_CONFIG_PM.macFilterMode.val(). Clicking a mode button updates hidden mac_type, copies value into config form's macFilterMode, and re-inits table after 50ms; submitted with delete so server knows which list to remove from."
+            },
+            {
+              "name": "Mac_Addr",
+              "label": "MAC Address",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "constraints": "must be non-empty (selected row)",
+              "notes": "Filled by clicking a row in #MAC_LIST (single-select; toggles td_select and copies row text to input[name='Mac_Addr']; clicking selected row again clears selection). #MAC_DEL click checks length, warns LANG_PLEASE_SELECT_AN_ENTRY_TO_DELETE if empty, then shows waiting and submits MAC_TBL_Form."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "rm",
+              "required": false,
+              "notes": "'rm' = delete rule."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Form MAC_TBL_Form (also contains the rule-list table and Add/Delete Selected buttons) has ajaxForm=1 success callback MAC_TBL_INIT: on 'success' re-GETs rteMacFilterList and shows 'Submit Success'; other response alerts L(data) if defined. Only one row can be selected/deleted per submit."
+        }
+      ],
+      "notes": "Single endpoint boaform/getASPdata/formRteMacFilter serves three forms: config (EnableMac + macFilterMode), delete (mac_type + Mac_Addr + action=rm), and add dialog (action=ad + Mac_Addr + mac_type). Card headings: 'MAC Filtering' (config, tips LANG_WHITE_LIST_COMMENT='MAC address filtering in bridge mode is not supported. Please add a MAC before applying the whitelist.') and 'Filter Rule List' (tips 'The maximum number of entries are 16.' and LANG_MAC_FILTER_ADD_TIPS='After the list is modified, it's needed to submit mac address filter again to take effect.'). Table has a single column 'MAC Address' and only shows rows matching mac_type. Mode buttons in rule list and mode dropdown in config card are cross-synced locally via synbtn()/click handler; changing config mode triggers a list re-GET without saving the config form. Live JS lacks the set_obj_data_to_html(MAC_TBL_DATA) call present in the reference fw snapshot. Accessible to both admin and user roles (User_Sidebar includes sec_mac)."
+    },
+    {
+      "id": "sec_url",
+      "access": [
+        "admin",
+        "user"
+      ],
+      "control_file": "Security_WAN_Access_control.js",
+      "title": "URL Filtering",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/initPageURL",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/initPageURL',5,0,0,0) in CONFIG_PAGE_INIT() on ready. Page_data_obj_init parses key=value lines into URL_CONFIG_DATA; set_obj_data_to_html fills EnableUrl and urlFilterMode. If URL_CONFIG_DATA.EnableUrl == '0', urlFilterMode hidden value is forced to '0'. Expected keys: EnableUrl, urlFilterMode. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/initURLTable",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/initURLTable',5,0,0,0) in URL_TBL_INIT() on ready and after every successful AddURL delete/add. Response is key=value lines where key URL_List holds an amp-delimited list parsed with nest_obj_init(); the table displays the resulting object KEYS (the URL strings) in #URL_LIST. E.g. URL_List=example.com&foo.com (or key=value pairs with URL as key). No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), page init, and after every ajaxForm response). Token value is placed in hidden input name='csrfMask' inside every form. Called at end of URL_TBL_INIT() and popup creation."
+        }
+      ],
+      "actions": [
+        {
+          "id": "url_filter_config_save",
+          "title": "Save URL Filtering Enable and Mode",
+          "action": "boaform/getASPdata/formURL",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "EnableUrl",
+              "label": "Enable URL Filtering",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Row ['switch','URL_ENABLE',LANG_URL_FILTER_ENABLE,'EnableUrl']; checkbox id=URL_ENABLE plus hidden input name=EnableUrl; switch_std=2 (card row data[2]='2'). Prefilled from initPageURL. Clicking toggles urlFilterMode row visibility via #URL_FILTER_CONFIG_ROW click handler (body(0) when hidden value '0', body(1) otherwise; initial click applies it). Hidden row remains enabled/submitted."
+            },
+            {
+              "name": "urlFilterMode",
+              "label": "Filtering Mode",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "BlackList"
+                },
+                {
+                  "value": "1",
+                  "label": "WhiteList"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1; forced to '0' on load when EnableUrl=='0'",
+              "notes": "Row ['menu','Filter_Mode',LANG_FILTER_MODE,'urlFilterMode',...]; dropdown id Filter_Mode_Link plus hidden input name=urlFilterMode. Live JS exposes both BlackList (0) and WhiteList (1); reference fw snapshot had the WhiteList option commented out. Prefilled from initPageURL."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form URL_FILTER_CONFIG_FORM ajaxForm=1 with no explicit success callback (generic ajaxForm_init): 'success' -> MyAlert('Submit Success') + FMask refresh; otherwise MyAlert(L(data)) if a lang key matches. Submit button #url_config_submit (label 'Submit')."
+        },
+        {
+          "id": "url_filter_rule_add",
+          "title": "Add URL Filter Rule (URL Add dialog)",
+          "action": "boaform/getASPdata/AddURL",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "ad",
+              "required": false,
+              "notes": "Hidden in URL_Flow_TBL_Form; 'ad' = add rule."
+            },
+            {
+              "name": "Url_Addr",
+              "label": "URL",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "non-empty (LANG_INVALID_URL_ADDR_SHOULD_NOT_EMPTY); vs_checkhttpurl regex /^([a-zA-Z0-9]+(\\.[a-zA-Z0-9]+)+.*)$/ and must not contain '=' ('url is invalid'); must not duplicate any key of URL_TBL_DATA.URL_List (LANG_RULE_ALREADY_EXISTS); no HTML maxlength (JS passes undefined length) and 'Add 100 rules at most' is only a tip, not enforced in JS",
+              "notes": "Text row ['text','URL_INPUT','URL','Url_Addr']; id URL_INPUT. Tip LANG_URL_FILTER_NOTE='Do not add HTTP and WWW before URL, eg. if you need to block http://www.example.com, just input example.com' and LANG_LIST_LIMIT='Add 100 rules at most'. Validated by url_check() on #Flow_Page_submit click."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by #URL_Add click -> flow_window_show(): layer popup id url_flow_page title 'URL Add' 500x300. Form URL_Flow_TBL_Form ajaxForm=1 success callback after_flow_success: on 'success' re-runs URL_TBL_INIT(), closes popup via $('.layui-layer-close2').click(), and shows 'Submit Success'; other response shows MyAlert(L(data)) if defined. Submit button #Flow_Page_submit check url_check, label default 'Submit'."
+        },
+        {
+          "id": "url_filter_rule_delete",
+          "title": "Delete Selected URL Filter Rule(s)",
+          "action": "boaform/getASPdata/AddURL",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "Url_Addr",
+              "label": "URL Address(es)",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "constraints": "must be non-empty (at least one row selected); multi-value string with each URL followed by '|' (always trailing pipe)",
+              "notes": "Filled by #URL_DEL click handler from rows in #URL_LIST having class td_select: iterates selected rows appending row text then '|' for each (e.g. 'a.com|b.com|'); clicking rows toggles td_select (multi-select). If empty warns LANG_PLEASE_SELECT_AN_ENTRY_TO_DELETE. Note hidden field has same name as add dialog text field but different form."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "rm",
+              "required": false,
+              "notes": "'rm' = delete rule(s)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Form URL_TBL_Form (also contains #URL_LIST table and Add/Delete Selected buttons) ajaxForm=1 success callback URL_TBL_INIT: on 'success' re-GETs initURLTable and shows 'Submit Success'; other response shows MyAlert(L(data)) if defined. #URL_DEL shows waiting and submits."
+        }
+      ],
+      "notes": "Sidebar id is sec_url with label LANG_URL_FILTER='URL Filtering'; control filename Security_WAN_Access_control.js is misleading - it implements the LAN URL filter (not WAN access/ACL). Accessible to admin and user roles. No edit action; to change rules delete and re-add. Two forms use /boaform/getASPdata/AddURL (capital A-U-R-L): delete uses action=rm + pipe-delimited Url_Addr, add dialog uses action=ad + single Url_Addr. Live JS includes WhiteList option for urlFilterMode; reference fw snapshot had it commented out."
+    },
+    {
+      "id": "sec_port",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Security_Port_Filter_control.js",
+      "title": "IP/Port Filtering",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/ipPortFilterConfig",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/ipPortFilterConfig',5,0,0,0) in ipPort_Filter_Page_init() (ready handler and formPortFilter success callback). Parses key=value lines into ipPort_filter_Page_data; fields ipfilterEnable and ipFilterMode filled by set_obj_data_to_html. Then if ipFilterMode=='1' calls White_list_init(), else if ipFilterMode=='0' calls Black_list_init(); other/missing value leaves list unloaded. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/ipPortFilterWhitelist",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/ipPortFilterWhitelist',5,0,0,0) in White_list_init() when ipFilterMode=='1' (initial page load with mode 1, after mode switch click, after config save success, after add/delete success). If response is exactly 'nolist' the JS returns early (empty table); otherwise Page_data_obj_init parses key=value lines and table_list_init processes every key containing 'filter_list' with nest_obj_init (amp-delimited nested pairs): fields filterName, IpProtocolType ('1' IPv4, '2' IPv6), protoType (mapping 0 ANY, 1 TCP/UDP, 2 TCP, 3 UDP, 4 ICMP/ICMPV6, 5 blank), sipStart, sipEnd, smask, dipStart, dipEnd, dmask, sip6Start, sip6End, sip6PrefixLen, dip6Start, dip6End, dip6PrefixLen, sportStart, sportEnd, dportStart, dportEnd. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/ipPortFilterBlacklist",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/ipPortFilterBlacklist',5,0,0,0) in Black_list_init() when ipFilterMode=='0' (initial page load with mode 0, after mode switch click, after config save success, after add/delete success). Same 'nolist' sentinel and nested filter_list key format as whitelist (amp-delimited pairs parsed by nest_obj_init with identical fields). No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), page init, and after every ajaxForm response). Token value is placed in hidden input name='csrfMask' inside every form. Called by FMask_init() at page load and whenever add dialog opens."
+        }
+      ],
+      "actions": [
+        {
+          "id": "ip_port_filter_config_save",
+          "title": "Save IP/Port Filtering Enable and Mode",
+          "action": "boaform/getASPdata/formPortFilter",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "ipfilterEnable",
+              "label": "IP Address Filtering",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Row ['switch','B_ipfilterEnable',...]; checkbox id=B_ipfilterEnable plus hidden input name=ipfilterEnable; switch_std=2 (card row data[2]='2'). Prefilled from ipPortFilterConfig. No validation."
+            },
+            {
+              "name": "ipFilterMode",
+              "label": "Filtering Mode",
+              "type": "select",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "BlackList"
+                },
+                {
+                  "value": "1",
+                  "label": "WhiteList"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Row ['menu','B_ipFilterMode',...]; dropdown toggle id=B_ipFilterMode_Link plus hidden input name=ipFilterMode. Prefilled from ipPortFilterConfig. Clicking a .B_ipFilterMode item triggers setTimeout 50ms handler that calls Black_list_init() when value '0' or White_list_init() otherwise, immediately switching the list form action and re-GETting the corresponding list."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form ipPort_filter_form ajaxForm=1 with success callback ipPort_Filter_Page_init: on 'success' re-GETs ipPortFilterConfig + active whitelist/blacklist and shows 'Submit Success' via generic ajaxForm_init; other response shows MyAlert(L(data)) if defined. Submit button #ipPort_filter_submit (label 'Submit'). No validation. Tip text LANG_IP_FILTER_FUNCTION_DESCRIPTION='Click submit to enable/disable IP/Port filtering function. When white list is not empty, white list works instead of black list.'"
+        },
+        {
+          "id": "ip_port_filter_rule_add_whitelist",
+          "title": "Add IP/Port Filter Rule (Add IP/Port Filter dialog) [whitelist mode]",
+          "action": "boaform/getASPdata/formPortFilterWhite",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "filterName",
+              "label": "Filter Name",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "HTML maxlength 30; JS validation non-empty, sji_checkstrnor(str,1,22) (length 1-22 and allowed regex /[a-zA-Z0-9%@.,~+=_*&\\(\\)\\[\\]:]+/) AND illegal_char_check rejects any of < > & \\ =, so effectively 1-22 chars excluding those; must not equal filterName of any entry in active white_list_data/black_list_data (LANG_ENTRY_EXIST)",
+              "notes": "Text row id B_filterName name=filterName. Empty alert LANG_FILTER_NAME + ' should not be empty'; bad char alert LANG_FILTER_NAME + ' ERROR,please try again'."
+            },
+            {
+              "name": "IpProtocolType",
+              "label": "IP Version",
+              "type": "select",
+              "default": "1",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "IPv4"
+                },
+                {
+                  "value": "2",
+                  "label": "IPv6"
+                }
+              ],
+              "required": false,
+              "constraints": "1 or 2",
+              "notes": "Menu row id B_IpProtocolType name=IpProtocolType. On dialog open $('.B_IpProtocolType').eq(0).click() selects IPv4 ('1'). Controls display: value '1' shows IPv4 rows (#B_protoType_Table,#B_sipStart_Table,#B_sipEnd_Table,#B_smask_Table,#B_dipStart_Table,#B_dipEnd_Table,#B_dmask_Table) and hides IPv6 rows; value '2' reverse. Both sets remain enabled and are submitted regardless of visibility."
+            },
+            {
+              "name": "protoType",
+              "label": "Protocol (IPv4)",
+              "type": "select",
+              "default": "5",
+              "options": [
+                {
+                  "value": "5",
+                  "label": " "
+                },
+                {
+                  "value": "1",
+                  "label": "TCP/UDP"
+                },
+                {
+                  "value": "2",
+                  "label": "TCP"
+                },
+                {
+                  "value": "3",
+                  "label": "UDP"
+                },
+                {
+                  "value": "4",
+                  "label": "ICMP"
+                },
+                {
+                  "value": "0",
+                  "label": "ANY"
+                }
+              ],
+              "required": false,
+              "constraints": "5/1/2/3/4/0; ports only allowed when protocol is 1,2,3 (see port fields)",
+              "notes": "Menu row id B_protoType name=protoType. On dialog open $('.B_protoType').eq(0).click() selects value '5' (blank). Port fields hidden unless protoType or protoTypeV6 is 1/2/3 (show/hide via #filter_flow_page click handler). Note list table rendering uses stored protoType for both IPv4 and IPv6 entries."
+            },
+            {
+              "name": "protoTypeV6",
+              "label": "Protocol (IPv6)",
+              "type": "select",
+              "default": "5",
+              "options": [
+                {
+                  "value": "5",
+                  "label": " "
+                },
+                {
+                  "value": "1",
+                  "label": "TCP/UDP"
+                },
+                {
+                  "value": "2",
+                  "label": "TCP"
+                },
+                {
+                  "value": "3",
+                  "label": "UDP"
+                },
+                {
+                  "value": "4",
+                  "label": "ICMPV6"
+                },
+                {
+                  "value": "0",
+                  "label": "ANY"
+                }
+              ],
+              "required": false,
+              "constraints": "5/1/2/3/4/0",
+              "notes": "Menu row id B_protoTypeV6 name=protoTypeV6. On dialog open $('.B_protoTypeV6').eq(0).click() selects value '5' (blank). Sent alongside protoType even though only one IP version is selected."
+            },
+            {
+              "name": "sipStart",
+              "label": "Source IP Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 only (when IpProtocolType=='1'): if non-empty must pass sji_checkvip (4 octets; regex rejects 127.*, 0 in first/last octet, 255 in last octet); must be <= sipEnd via sji_ipcmp; if sipStart set and sipEnd empty then smask must pass sji_checkmask; if sipStart and sipEnd both set then smask must be empty (LANG_FILTER_ADD_ERROR_9); sipEnd/dip start-end pairing rules errors 2/3/4/5/8/11/12",
+              "notes": "Text row id B_sipStart name=sipStart placeholder 'Start'; row label LANG_SOURCE + ' IP ' + LANG_ADDRESS. Part of IPv4 set; shown/hidden by #filter_flow_page click handler; hidden fields remain enabled and submitted."
+            },
+            {
+              "name": "sipEnd",
+              "label": "Source IP End",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 valid via sji_checkvip if non-empty; required to be empty unless sipStart is non-empty (error 2); must be >= sipStart (error 8); must be empty if smask is used",
+              "notes": "Text row id B_sipEnd name=sipEnd placeholder 'End'; label '&nbsp' (shares row with sipStart)."
+            },
+            {
+              "name": "smask",
+              "label": "Source Subnet Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "only allowed when sipStart set and sipEnd empty (errors 4/9); must pass sji_checkmask (contiguous netmask, 0.0.0.0 rejected)",
+              "notes": "Text row id B_smask name=smask."
+            },
+            {
+              "name": "dipStart",
+              "label": "Destination IP Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 via sji_checkvip if non-empty; <= dipEnd; if dipStart set and dipEnd empty dmask must pass sji_checkmask; if dipStart and dipEnd both set dmask must be empty (error 12); errors 3/5/11",
+              "notes": "Text row id B_dipStart name=dipStart placeholder 'Start'; label LANG_DESTINATION + ' IP ' + LANG_ADDRESS."
+            },
+            {
+              "name": "dipEnd",
+              "label": "Destination IP End",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 valid via sji_checkvip if non-empty; requires dipStart (error 3); must be >= dipStart (error 11); must be empty if dmask used",
+              "notes": "Text row id B_dipEnd name=dipEnd placeholder 'End'."
+            },
+            {
+              "name": "dmask",
+              "label": "Destination Subnet Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "only allowed when dipStart set and dipEnd empty (errors 5/12); sji_checkmask valid",
+              "notes": "Text row id B_dmask name=dmask."
+            },
+            {
+              "name": "sip6Start",
+              "label": "Source IP Address (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "when IpProtocolType=='2': if non-empty must pass isGlobalIpv6Address (rejects '', ::, ::1, fe8x-febx, ffxx); if sip6PrefixLen set must be 1..128 via getDigit (LANG_INVALID_SOURCE_IPV6_PREFIX_LENGTH)",
+              "notes": "Text row id B_sip6Start name=sip6Start placeholder 'Start'; label LANG_SOURCE + ' IP ' + LANG_ADDRESS. IPv6 row shown when IpProtocolType=='2'."
+            },
+            {
+              "name": "sip6End",
+              "label": "Source IP End (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty must pass isGlobalIpv6Address (LANG_INVALID_SOURCE_IPV6_END_ADDRESS)",
+              "notes": "Text row id B_sip6End name=sip6End placeholder 'End'."
+            },
+            {
+              "name": "sip6PrefixLen",
+              "label": "Source Prefix Length",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty (and sip6Start non-empty) integer via getDigit, 1..128 (LANG_INVALID_SOURCE_IPV6_PREFIX_LENGTH)",
+              "notes": "Text row id B_sip6PrefixLen name=sip6PrefixLen; label LANG_SOURCE + ' ' + LANG_PREFIX_LENGTH."
+            },
+            {
+              "name": "dip6Start",
+              "label": "Destination IP Address (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "global IPv6 via isGlobalIpv6Address; dip6PrefixLen 1..128 if set (LANG_INVALID_DESTINATION_IPV6_START_ADDRESS / LANG_INVALID_DESTINATION_IPV6_PREFIX_LENGTH)",
+              "notes": "Text row id B_dip6Start name=dip6Start placeholder 'Start'."
+            },
+            {
+              "name": "dip6End",
+              "label": "Destination IP End (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty must pass isGlobalIpv6Address (LANG_INVALID_DESTINATION_IPV6_END_ADDRESS)",
+              "notes": "Text row id B_dip6End name=dip6End placeholder 'End'."
+            },
+            {
+              "name": "dip6PrefixLen",
+              "label": "Destination Prefix Length",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty (and dip6Start non-empty) integer 1..128 via getDigit",
+              "notes": "Text row id B_dip6PrefixLen name=dip6PrefixLen; label LANG_DESTINATION + ' ' + LANG_PREFIX_LENGTH."
+            },
+            {
+              "name": "sportStart",
+              "label": "Source Port Start",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty 1..65535 via sji_checkdigitrange; if sportEnd set sportStart must be set (errors 6/7); start <= end (error 10); forbidden when both protoType and protoTypeV6 are ANY(0) or ICMP(4)/ICMPV6(4) and any port set (LANG_FILTER_ADD_ERROR_1)",
+              "notes": "Text row id B_sportStart name=sportStart placeholder 'Start'; label '<b>Source Port</b>'. Port rows shown only when protoType or protoTypeV6 is 1/2/3."
+            },
+            {
+              "name": "sportEnd",
+              "label": "Source Port End",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "1..65535; requires sportStart; >= sportStart (errors 6/7/10)",
+              "notes": "Text row id B_sportEnd name=sportEnd placeholder 'End'."
+            },
+            {
+              "name": "dportStart",
+              "label": "Destination Port Start",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "1..65535 via sji_checkdigitrange; start <= end (error 13); protocol TCP/UDP only (error 1)",
+              "notes": "Text row id B_dportStart name=dportStart placeholder 'Start'; label '<b>Destination Port</b>'. Note flow_Page_add_check has a copy-paste bug: it checks 'sportStart empty && sportEnd non-empty' twice (errors 6 and 7) and never checks dportStart-missing-dportEnd pairing; only port range/order validations apply to destination ports."
+            },
+            {
+              "name": "dportEnd",
+              "label": "Destination Port End",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "1..65535; >= dportStart (error 13); protocol TCP/UDP only",
+              "notes": "Text row id B_dportEnd name=dportEnd placeholder 'End'. Also used in 'at least one field set' check (sportStart/dportEnd)."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "ad",
+              "required": false,
+              "notes": "Hidden in filter_flow_form; 'ad' = add rule."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Used when ipFilterMode==1 (whitelist). Opened by #filter_list_add click (handler bound inside filter_list_modify_init() on every list init with off/on to avoid duplicates): dialog id filter_flow_page title 'Add IP/Port Filter - Incoming' when ipFilterMode=='1' (whitelist) else 'Add IP/Port Filter - Out' when ipFilterMode=='0' (blacklist), width 550px height 600px. Form filter_flow_form action is set dynamically to /boaform/getASPdata/formPortFilterWhite (mode 1) or /formPortFilterBlack (mode 0); ajaxForm=1 success callback after_add_success_action re-inits active list (Black_list_init/White_list_init per ipFilterMode), closes popup ($('.layui-layer-close2').click()), and generic ajaxForm_init shows 'Submit Success'; other response alerts L(data) if defined. Submit #filter_flow_submit label 'Add' invokes flow_Page_add_check: filterName required/unique/valid; at least one of sipStart/dipStart/sportStart/dportEnd OR sip6Start/dip6Start/sportStart/dportEnd non-empty (else MyAlert('LANG_FILTER_ADD_ERROR_14')); then IPv4 or IPv6 branch based on IpProtocolType; port/range checks; many MyAlert/sji validators. Because hidden fields are not disabled, all 4 protocol/IP sets (including hidden IPv6 fields in IPv4 mode) are serialized."
+        },
+        {
+          "id": "ip_port_filter_rule_add_blacklist",
+          "title": "Add IP/Port Filter Rule (Add IP/Port Filter dialog) [blacklist mode]",
+          "action": "boaform/getASPdata/formPortFilterBlack",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "filterName",
+              "label": "Filter Name",
+              "type": "text",
+              "default": "",
+              "required": true,
+              "constraints": "HTML maxlength 30; JS validation non-empty, sji_checkstrnor(str,1,22) (length 1-22 and allowed regex /[a-zA-Z0-9%@.,~+=_*&\\(\\)\\[\\]:]+/) AND illegal_char_check rejects any of < > & \\ =, so effectively 1-22 chars excluding those; must not equal filterName of any entry in active white_list_data/black_list_data (LANG_ENTRY_EXIST)",
+              "notes": "Text row id B_filterName name=filterName. Empty alert LANG_FILTER_NAME + ' should not be empty'; bad char alert LANG_FILTER_NAME + ' ERROR,please try again'."
+            },
+            {
+              "name": "IpProtocolType",
+              "label": "IP Version",
+              "type": "select",
+              "default": "1",
+              "options": [
+                {
+                  "value": "1",
+                  "label": "IPv4"
+                },
+                {
+                  "value": "2",
+                  "label": "IPv6"
+                }
+              ],
+              "required": false,
+              "constraints": "1 or 2",
+              "notes": "Menu row id B_IpProtocolType name=IpProtocolType. On dialog open $('.B_IpProtocolType').eq(0).click() selects IPv4 ('1'). Controls display: value '1' shows IPv4 rows (#B_protoType_Table,#B_sipStart_Table,#B_sipEnd_Table,#B_smask_Table,#B_dipStart_Table,#B_dipEnd_Table,#B_dmask_Table) and hides IPv6 rows; value '2' reverse. Both sets remain enabled and are submitted regardless of visibility."
+            },
+            {
+              "name": "protoType",
+              "label": "Protocol (IPv4)",
+              "type": "select",
+              "default": "5",
+              "options": [
+                {
+                  "value": "5",
+                  "label": " "
+                },
+                {
+                  "value": "1",
+                  "label": "TCP/UDP"
+                },
+                {
+                  "value": "2",
+                  "label": "TCP"
+                },
+                {
+                  "value": "3",
+                  "label": "UDP"
+                },
+                {
+                  "value": "4",
+                  "label": "ICMP"
+                },
+                {
+                  "value": "0",
+                  "label": "ANY"
+                }
+              ],
+              "required": false,
+              "constraints": "5/1/2/3/4/0; ports only allowed when protocol is 1,2,3 (see port fields)",
+              "notes": "Menu row id B_protoType name=protoType. On dialog open $('.B_protoType').eq(0).click() selects value '5' (blank). Port fields hidden unless protoType or protoTypeV6 is 1/2/3 (show/hide via #filter_flow_page click handler). Note list table rendering uses stored protoType for both IPv4 and IPv6 entries."
+            },
+            {
+              "name": "protoTypeV6",
+              "label": "Protocol (IPv6)",
+              "type": "select",
+              "default": "5",
+              "options": [
+                {
+                  "value": "5",
+                  "label": " "
+                },
+                {
+                  "value": "1",
+                  "label": "TCP/UDP"
+                },
+                {
+                  "value": "2",
+                  "label": "TCP"
+                },
+                {
+                  "value": "3",
+                  "label": "UDP"
+                },
+                {
+                  "value": "4",
+                  "label": "ICMPV6"
+                },
+                {
+                  "value": "0",
+                  "label": "ANY"
+                }
+              ],
+              "required": false,
+              "constraints": "5/1/2/3/4/0",
+              "notes": "Menu row id B_protoTypeV6 name=protoTypeV6. On dialog open $('.B_protoTypeV6').eq(0).click() selects value '5' (blank). Sent alongside protoType even though only one IP version is selected."
+            },
+            {
+              "name": "sipStart",
+              "label": "Source IP Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 only (when IpProtocolType=='1'): if non-empty must pass sji_checkvip (4 octets; regex rejects 127.*, 0 in first/last octet, 255 in last octet); must be <= sipEnd via sji_ipcmp; if sipStart set and sipEnd empty then smask must pass sji_checkmask; if sipStart and sipEnd both set then smask must be empty (LANG_FILTER_ADD_ERROR_9); sipEnd/dip start-end pairing rules errors 2/3/4/5/8/11/12",
+              "notes": "Text row id B_sipStart name=sipStart placeholder 'Start'; row label LANG_SOURCE + ' IP ' + LANG_ADDRESS. Part of IPv4 set; shown/hidden by #filter_flow_page click handler; hidden fields remain enabled and submitted."
+            },
+            {
+              "name": "sipEnd",
+              "label": "Source IP End",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 valid via sji_checkvip if non-empty; required to be empty unless sipStart is non-empty (error 2); must be >= sipStart (error 8); must be empty if smask is used",
+              "notes": "Text row id B_sipEnd name=sipEnd placeholder 'End'; label '&nbsp' (shares row with sipStart)."
+            },
+            {
+              "name": "smask",
+              "label": "Source Subnet Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "only allowed when sipStart set and sipEnd empty (errors 4/9); must pass sji_checkmask (contiguous netmask, 0.0.0.0 rejected)",
+              "notes": "Text row id B_smask name=smask."
+            },
+            {
+              "name": "dipStart",
+              "label": "Destination IP Address",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 via sji_checkvip if non-empty; <= dipEnd; if dipStart set and dipEnd empty dmask must pass sji_checkmask; if dipStart and dipEnd both set dmask must be empty (error 12); errors 3/5/11",
+              "notes": "Text row id B_dipStart name=dipStart placeholder 'Start'; label LANG_DESTINATION + ' IP ' + LANG_ADDRESS."
+            },
+            {
+              "name": "dipEnd",
+              "label": "Destination IP End",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "IPv4 valid via sji_checkvip if non-empty; requires dipStart (error 3); must be >= dipStart (error 11); must be empty if dmask used",
+              "notes": "Text row id B_dipEnd name=dipEnd placeholder 'End'."
+            },
+            {
+              "name": "dmask",
+              "label": "Destination Subnet Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "only allowed when dipStart set and dipEnd empty (errors 5/12); sji_checkmask valid",
+              "notes": "Text row id B_dmask name=dmask."
+            },
+            {
+              "name": "sip6Start",
+              "label": "Source IP Address (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "when IpProtocolType=='2': if non-empty must pass isGlobalIpv6Address (rejects '', ::, ::1, fe8x-febx, ffxx); if sip6PrefixLen set must be 1..128 via getDigit (LANG_INVALID_SOURCE_IPV6_PREFIX_LENGTH)",
+              "notes": "Text row id B_sip6Start name=sip6Start placeholder 'Start'; label LANG_SOURCE + ' IP ' + LANG_ADDRESS. IPv6 row shown when IpProtocolType=='2'."
+            },
+            {
+              "name": "sip6End",
+              "label": "Source IP End (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty must pass isGlobalIpv6Address (LANG_INVALID_SOURCE_IPV6_END_ADDRESS)",
+              "notes": "Text row id B_sip6End name=sip6End placeholder 'End'."
+            },
+            {
+              "name": "sip6PrefixLen",
+              "label": "Source Prefix Length",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty (and sip6Start non-empty) integer via getDigit, 1..128 (LANG_INVALID_SOURCE_IPV6_PREFIX_LENGTH)",
+              "notes": "Text row id B_sip6PrefixLen name=sip6PrefixLen; label LANG_SOURCE + ' ' + LANG_PREFIX_LENGTH."
+            },
+            {
+              "name": "dip6Start",
+              "label": "Destination IP Address (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "global IPv6 via isGlobalIpv6Address; dip6PrefixLen 1..128 if set (LANG_INVALID_DESTINATION_IPV6_START_ADDRESS / LANG_INVALID_DESTINATION_IPV6_PREFIX_LENGTH)",
+              "notes": "Text row id B_dip6Start name=dip6Start placeholder 'Start'."
+            },
+            {
+              "name": "dip6End",
+              "label": "Destination IP End (IPv6)",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty must pass isGlobalIpv6Address (LANG_INVALID_DESTINATION_IPV6_END_ADDRESS)",
+              "notes": "Text row id B_dip6End name=dip6End placeholder 'End'."
+            },
+            {
+              "name": "dip6PrefixLen",
+              "label": "Destination Prefix Length",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty (and dip6Start non-empty) integer 1..128 via getDigit",
+              "notes": "Text row id B_dip6PrefixLen name=dip6PrefixLen; label LANG_DESTINATION + ' ' + LANG_PREFIX_LENGTH."
+            },
+            {
+              "name": "sportStart",
+              "label": "Source Port Start",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "if non-empty 1..65535 via sji_checkdigitrange; if sportEnd set sportStart must be set (errors 6/7); start <= end (error 10); forbidden when both protoType and protoTypeV6 are ANY(0) or ICMP(4)/ICMPV6(4) and any port set (LANG_FILTER_ADD_ERROR_1)",
+              "notes": "Text row id B_sportStart name=sportStart placeholder 'Start'; label '<b>Source Port</b>'. Port rows shown only when protoType or protoTypeV6 is 1/2/3."
+            },
+            {
+              "name": "sportEnd",
+              "label": "Source Port End",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "1..65535; requires sportStart; >= sportStart (errors 6/7/10)",
+              "notes": "Text row id B_sportEnd name=sportEnd placeholder 'End'."
+            },
+            {
+              "name": "dportStart",
+              "label": "Destination Port Start",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "1..65535 via sji_checkdigitrange; start <= end (error 13); protocol TCP/UDP only (error 1)",
+              "notes": "Text row id B_dportStart name=dportStart placeholder 'Start'; label '<b>Destination Port</b>'. Note flow_Page_add_check has a copy-paste bug: it checks 'sportStart empty && sportEnd non-empty' twice (errors 6 and 7) and never checks dportStart-missing-dportEnd pairing; only port range/order validations apply to destination ports."
+            },
+            {
+              "name": "dportEnd",
+              "label": "Destination Port End",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "1..65535; >= dportStart (error 13); protocol TCP/UDP only",
+              "notes": "Text row id B_dportEnd name=dportEnd placeholder 'End'. Also used in 'at least one field set' check (sportStart/dportEnd)."
+            },
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "ad",
+              "required": false,
+              "notes": "Hidden in filter_flow_form; 'ad' = add rule."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Used when ipFilterMode==0 (blacklist). Opened by #filter_list_add click (handler bound inside filter_list_modify_init() on every list init with off/on to avoid duplicates): dialog id filter_flow_page title 'Add IP/Port Filter - Incoming' when ipFilterMode=='1' (whitelist) else 'Add IP/Port Filter - Out' when ipFilterMode=='0' (blacklist), width 550px height 600px. Form filter_flow_form action is set dynamically to /boaform/getASPdata/formPortFilterWhite (mode 1) or /formPortFilterBlack (mode 0); ajaxForm=1 success callback after_add_success_action re-inits active list (Black_list_init/White_list_init per ipFilterMode), closes popup ($('.layui-layer-close2').click()), and generic ajaxForm_init shows 'Submit Success'; other response alerts L(data) if defined. Submit #filter_flow_submit label 'Add' invokes flow_Page_add_check: filterName required/unique/valid; at least one of sipStart/dipStart/sportStart/dportEnd OR sip6Start/dip6Start/sportStart/dportEnd non-empty (else MyAlert('LANG_FILTER_ADD_ERROR_14')); then IPv4 or IPv6 branch based on IpProtocolType; port/range checks; many MyAlert/sji validators. Because hidden fields are not disabled, all 4 protocol/IP sets (including hidden IPv6 fields in IPv4 mode) are serialized."
+        },
+        {
+          "id": "ip_port_filter_rule_delete_whitelist",
+          "title": "Delete Selected IP/Port Filter Rule(s) [whitelist mode]",
+          "action": "boaform/getASPdata/formPortFilterWhite",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "rm",
+              "required": false,
+              "notes": "'rm' = delete rule(s)."
+            },
+            {
+              "name": "<filterName>_flag",
+              "label": "Selected filter rule (dynamic per-row field)",
+              "type": "hidden",
+              "default": "<filterName>",
+              "required": false,
+              "constraints": "one hidden input per list row; disabled unless its table row has class td_select",
+              "notes": "Generated dynamically in table_list_init(): for every entry a hidden td contains <input name=\"<filterName>_flag\" value=\"<filterName>\" disabled=\"disabled\">. Clicking a row toggles td_select and sets prop('disabled', false/true), so only selected rows' inputs are serialized (e.g. filterName 'rule1' submits rule1_flag=rule1). Row selection is multi-select. #filter_list_del handler has NO empty-selection guard: it shows #waiting_animation, sets async and submits #filter_list_form even if nothing selected (sends only action=rm and csrfMask)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Used when ipFilterMode==1 (whitelist). Form filter_list_form initial action is /boaform/getASPdata/formPortFilterBlack; White_list_init()/Black_list_init() set prop('action', '/boaform/getASPdata/formPortFilterWhite'|'/formPortFilterBlack') so the same form/delete button targets the currently displayed list. ajaxForm=1 success callback after_add_success_action: on 'success' re-runs Black_list_init()/White_list_init() per ipFilterMode, closes popup, and shows 'Submit Success'; other response alerts L(data) if defined."
+        },
+        {
+          "id": "ip_port_filter_rule_delete_blacklist",
+          "title": "Delete Selected IP/Port Filter Rule(s) [blacklist mode]",
+          "action": "boaform/getASPdata/formPortFilterBlack",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "action",
+              "label": "Action",
+              "type": "hidden",
+              "default": "rm",
+              "required": false,
+              "notes": "'rm' = delete rule(s)."
+            },
+            {
+              "name": "<filterName>_flag",
+              "label": "Selected filter rule (dynamic per-row field)",
+              "type": "hidden",
+              "default": "<filterName>",
+              "required": false,
+              "constraints": "one hidden input per list row; disabled unless its table row has class td_select",
+              "notes": "Generated dynamically in table_list_init(): for every entry a hidden td contains <input name=\"<filterName>_flag\" value=\"<filterName>\" disabled=\"disabled\">. Clicking a row toggles td_select and sets prop('disabled', false/true), so only selected rows' inputs are serialized (e.g. filterName 'rule1' submits rule1_flag=rule1). Row selection is multi-select. #filter_list_del handler has NO empty-selection guard: it shows #waiting_animation, sets async and submits #filter_list_form even if nothing selected (sends only action=rm and csrfMask)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Used when ipFilterMode==0 (blacklist). Form filter_list_form initial action is /boaform/getASPdata/formPortFilterBlack; White_list_init()/Black_list_init() set prop('action', '/boaform/getASPdata/formPortFilterWhite'|'/formPortFilterBlack') so the same form/delete button targets the currently displayed list. ajaxForm=1 success callback after_add_success_action: on 'success' re-runs Black_list_init()/White_list_init() per ipFilterMode, closes popup, and shows 'Submit Success'; other response alerts L(data) if defined."
+        }
+      ],
+      "notes": "Two cards: #ipPort_filter_row (config form, title 'IP/Port Filtering', switch label 'IP Address Filtering', menu 'Filtering Mode', submit #ipPort_filter_submit) and #filter_list_show (rule list card; header and tips dynamically switched between 'BlackList Config'/'WhiteList Config' and LANG_BLACK_LIST_NOTE/LANG_WHITE_LIST_NOTE). Table columns: Name, Protocol, Source IP Address, Source Subnet Mask, Source Port, Destination IP Address, Destination Subnet Mask, Destination Port, IP Version. Display uses protoType_Mapv4 for IPv4/IPv6==? and protoType_Mapv6 for IPv6, but both branches index tmp['protoType'] (JS ignores stored protoTypeV6 on render). For IPv4 entries with sipEnd!='0.0.0.0' (or dipEnd!='0.0.0.0') it shows a range and blanks the mask cell; for IPv6 entries with sip6End!='::' displays range and uses sip6PrefixLen/dip6PrefixLen in mask column. Page uses unusual $(document.ready).ready(...) init binding; calls Auto_Page_generate(ipPort_Filter_Page,'250px'), ipPort_Filter_Page_init(), Global_click_monitoring_2(). FMask_init global on load and after each add dialog. Accessible admin only (User_Sidebar omits sec_port)."
+    },
+    {
+      "id": "sec_login",
+      "access": [
+        "admin"
+      ],
+      "control_file": "Login_Privilege_control.js",
+      "title": "Login Privilege",
+      "init_requests": [
+        {
+          "path": "boaform/getASPdata/acc_post_init",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/acc_post_init',5,0,0,0) in Port_control_Page_init(), invoked in login_pri() on ready and again after formAcc response 'success' or any response containing 'filterLevel'. Page_data_obj_init parses key=value lines and set_obj_data_to_html fills matching named inputs in #Port_Ctrl_form: l_telnet, w_telnet, w_telnet_port, w_telnet_ip1, w_telnet_ip2, w_telnet_ip (and equivalents for ftp/web/https/ssh/tftp/icmp), plus addMoreAccIP (used to show/hide #IP_LIST_PAGE_ROW; export snapshot shows ADD_MORE_ACC_IP=0). Note login_pri_ip_process() (which would split w_*_ip='ip/prefix' into visible ip1 + computed dotted mask) is commented out in live JS, so visible w_*_ip1/w_*_ip2 only fill if response contains those key names; hidden w_*_ip is filled if present. No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/initAccIpList",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Called synchronously by OneForAll('getASPdata/initAccIpList',5,0,0,0) in ACC_IP_LIST_INIT() on ready and after every addAccIP add/edit/delete success and 'filterLevel' response. Response is key=value lines with list_num=<count> plus indexN=<amp-delimited nested pairs> parsed by nest_obj_init(): fields Acc_IP, Acc_IP_Mask, Acc_type (service bitmask). Table #ACC_IP_LIST shows Remote Host / Mask / Service Type; show_acc_type_text(Acc_type) decodes bits: 1 FTP (gated page_attr bit10), 2 HTTPS (gated bit12), 4 PING (always), 8 SSH (gated bit13), 16 TELNET (gated bit18), 32 TFTP (gated bit11), 64 HTTP (always). No sample captured."
+        },
+        {
+          "path": "boaform/getASPdata/custom_page",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "keyvalue_lines",
+          "notes": "Fetched via getASPdata('custom_page') inside ACC_IP_LIST_INIT() (also fetched once globally by custom_page_init() in language_support.js at script load) and parsed into g_page_cstmfun. Sample: live-samples/custom_page.txt (same as status-samples/custom_page.raw): page_attr=56627201 (bits 0,12,21,22,24,25), CF_WEB_SIDEBAR_BLACKLIST_*=empty, CF_WEB_CAPTCHA=1, etc. page_attr gates service rows in add/edit dialogs via show_acc_type(): FTP bit10, TFTP bit11, HTTPS bit12, SSH bit13, TELNET bit18; with sample value 56627201 only HTTPS (bit12) is visible among gated services, while PING and HTTP rows are always visible."
+        },
+        {
+          "path": "boaform/getASPdata/FMask",
+          "method": "GET",
+          "form": null,
+          "query": null,
+          "returns": "text",
+          "notes": "CSRF token fetched by helper FMask_init() (global setTimeout(FMask_init,1000), page init, and after every ajaxForm response). Token value is placed in hidden input name='csrfMask' inside every form. Called at end of document ready and in ajaxForm callbacks; also called when add/edit dialogs open."
+        }
+      ],
+      "actions": [
+        {
+          "id": "port_control_save",
+          "title": "Save Login Privilege Port Control Settings (Telnet/FTP/HTTP/HTTPS/SSH/TFTP/Ping)",
+          "action": "boaform/getASPdata/formAcc",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "l_telnet",
+              "label": "Telnet LAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=lan_telnet name=l_telnet; checkbox id=lan_telnet (no name) plus hidden input name=l_telnet; card switch_std=2 -> '0'/'1'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_telnet",
+              "label": "Telnet WAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=wan_telnet name=w_telnet; checkbox id=wan_telnet plus hidden input name=w_telnet; switch_std=2 -> '0'/'1'. Prefilled from acc_post_init. Click handler #wan_telnet toggles visibility of this service's port/ip rows via Page_map.body(1)/body(0) based on hidden value ('0' or '' hides; otherwise shows) and sets port default '23' when port value == '0'. Toggling only changes CSS display; hidden inputs remain enabled and are submitted."
+            },
+            {
+              "name": "w_telnet_port",
+              "label": "Telnet Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; placeholder '1 - 65535'; if w_telnet=='1' and value non-empty must be integer 1..65535 via sji_checkdigitrange (warning includes 'telnet ' + LANG_PORT + ' <val> is invalid'); empty value while WAN enabled is not rejected by JS",
+              "notes": "Text row tb_name=wan_telnet_port name=w_telnet_port (input id=wan_telnet_port). Click handler sets value '23' when WAN enabled and current value == '0'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_telnet_ip1",
+              "label": "Telnet Remote Host",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if non-empty must pass sji_checkvip (live JS IPv4 regex: 4 octets, rejects 127.*, 0 in first/last octet, 255 in last octet)",
+              "notes": "Text row tb_name=wan_telnet_ip1 name=w_telnet_ip1 (input id=wan_telnet_ip1). Prefilled from acc_post_init if response provides this key (login_pri_ip_process commented out). Visibility toggled with service WAN switch/tab via CSS only; input remains enabled/submitted."
+            },
+            {
+              "name": "w_telnet_ip2",
+              "label": "Telnet Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if w_telnet_ip1 non-empty must pass sji_checkmask (contiguous netmask, 0.0.0.0 rejected)",
+              "notes": "Text row tb_name=wan_telnet_ip2 name=w_telnet_ip2 (input id=wan_telnet_ip2). Used by check_Port_and_IP_setting() to count leading 1 bits and compose hidden w_telnet_ip = ip1 + '/' + bits."
+            },
+            {
+              "name": "w_telnet_ip",
+              "label": "Telnet Remote Host CIDR (computed)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "computed as '<ip1>/<prefixlen>' when ip1 non-empty",
+              "notes": "Hidden input name=w_telnet_ip. Computed by check_Port_and_IP_setting() (called on #port_control_submit click before submit): if visible w_telnet_ip1 is non-empty, validates ip1/mask then sets hidden w_telnet_ip to the value of w_telnet_ip1 plus '/' plus the leading-1 bit count of the mask (e.g. 192.168.1.10/24). If w_telnet_ip1 is empty the hidden field is left unchanged, preserving any CIDR loaded from acc_post_init. Prefilled by set_obj_data_to_html if acc_post_init returns this key."
+            },
+            {
+              "name": "l_ftp",
+              "label": "Ftp LAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=lan_ftp name=l_ftp; checkbox id=lan_ftp (no name) plus hidden input name=l_ftp; card switch_std=2 -> '0'/'1'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_ftp",
+              "label": "Ftp WAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=wan_ftp name=w_ftp; checkbox id=wan_ftp plus hidden input name=w_ftp; switch_std=2 -> '0'/'1'. Prefilled from acc_post_init. Click handler #wan_ftp toggles visibility of this service's port/ip rows via Page_map.body(1)/body(0) based on hidden value ('0' or '' hides; otherwise shows) and sets port default '21' when port value == '0'. Toggling only changes CSS display; hidden inputs remain enabled and are submitted."
+            },
+            {
+              "name": "w_ftp_port",
+              "label": "Ftp Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; placeholder '1 - 65535'; if w_ftp=='1' and value non-empty must be integer 1..65535 via sji_checkdigitrange (warning includes 'ftp ' + LANG_PORT + ' <val> is invalid'); empty value while WAN enabled is not rejected by JS",
+              "notes": "Text row tb_name=wan_ftp_port name=w_ftp_port (input id=wan_ftp_port). Click handler sets value '21' when WAN enabled and current value == '0'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_ftp_ip1",
+              "label": "Ftp Remote Host",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if non-empty must pass sji_checkvip (live JS IPv4 regex: 4 octets, rejects 127.*, 0 in first/last octet, 255 in last octet)",
+              "notes": "Text row tb_name=wan_ftp_ip1 name=w_ftp_ip1 (input id=wan_ftp_ip1). Prefilled from acc_post_init if response provides this key (login_pri_ip_process commented out). Visibility toggled with service WAN switch/tab via CSS only; input remains enabled/submitted."
+            },
+            {
+              "name": "w_ftp_ip2",
+              "label": "Ftp Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if w_ftp_ip1 non-empty must pass sji_checkmask (contiguous netmask, 0.0.0.0 rejected)",
+              "notes": "Text row tb_name=wan_ftp_ip2 name=w_ftp_ip2 (input id=wan_ftp_ip2). Used by check_Port_and_IP_setting() to count leading 1 bits and compose hidden w_ftp_ip = ip1 + '/' + bits."
+            },
+            {
+              "name": "w_ftp_ip",
+              "label": "Ftp Remote Host CIDR (computed)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "computed as '<ip1>/<prefixlen>' when ip1 non-empty",
+              "notes": "Hidden input name=w_ftp_ip. Computed by check_Port_and_IP_setting() (called on #port_control_submit click before submit): if visible w_ftp_ip1 is non-empty, validates ip1/mask then sets hidden w_ftp_ip to the value of w_ftp_ip1 plus '/' plus the leading-1 bit count of the mask (e.g. 192.168.1.10/24). If w_ftp_ip1 is empty the hidden field is left unchanged, preserving any CIDR loaded from acc_post_init. Prefilled by set_obj_data_to_html if acc_post_init returns this key."
+            },
+            {
+              "name": "l_web",
+              "label": "Http LAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=lan_http name=l_web; checkbox id=lan_http (no name) plus hidden input name=l_web; card switch_std=2 -> '0'/'1'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_web",
+              "label": "Http WAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=wan_http name=w_web; checkbox id=wan_http plus hidden input name=w_web; switch_std=2 -> '0'/'1'. Prefilled from acc_post_init. Click handler #wan_http toggles visibility of this service's port/ip rows via Page_map.body(1)/body(0) based on hidden value ('0' or '' hides; otherwise shows). Toggling only changes CSS display; hidden inputs remain enabled and are submitted."
+            },
+            {
+              "name": "w_web_port",
+              "label": "Http Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; placeholder '1 - 65535'; if w_web=='1' and value non-empty must be integer 1..65535 via sji_checkdigitrange (warning includes 'http ' + LANG_PORT + ' <val> is invalid'); empty value while WAN enabled is not rejected by JS",
+              "notes": "Text row tb_name=wan_http_port name=w_web_port (input id=wan_http_port). No JS default port is set by the WAN click handler for HTTP (unlike telnet=23, ftp=21, https=443, ssh=22); value comes from acc_post_init. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_web_ip1",
+              "label": "Http Remote Host",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if non-empty must pass sji_checkvip (live JS IPv4 regex: 4 octets, rejects 127.*, 0 in first/last octet, 255 in last octet)",
+              "notes": "Text row tb_name=wan_http_ip1 name=w_web_ip1 (input id=wan_http_ip1). Prefilled from acc_post_init if response provides this key (login_pri_ip_process commented out). Visibility toggled with service WAN switch/tab via CSS only; input remains enabled/submitted."
+            },
+            {
+              "name": "w_web_ip2",
+              "label": "Http Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if w_web_ip1 non-empty must pass sji_checkmask (contiguous netmask, 0.0.0.0 rejected)",
+              "notes": "Text row tb_name=wan_http_ip2 name=w_web_ip2 (input id=wan_http_ip2). Used by check_Port_and_IP_setting() to count leading 1 bits and compose hidden w_web_ip = ip1 + '/' + bits."
+            },
+            {
+              "name": "w_web_ip",
+              "label": "Http Remote Host CIDR (computed)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "computed as '<ip1>/<prefixlen>' when ip1 non-empty",
+              "notes": "Hidden input name=w_web_ip. Computed by check_Port_and_IP_setting() (called on #port_control_submit click before submit): if visible w_web_ip1 is non-empty, validates ip1/mask then sets hidden w_web_ip to the value of w_web_ip1 plus '/' plus the leading-1 bit count of the mask (e.g. 192.168.1.10/24). If w_web_ip1 is empty the hidden field is left unchanged, preserving any CIDR loaded from acc_post_init. Prefilled by set_obj_data_to_html if acc_post_init returns this key."
+            },
+            {
+              "name": "l_https",
+              "label": "Https LAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=lan_https name=l_https; checkbox id=lan_https (no name) plus hidden input name=l_https; card switch_std=2 -> '0'/'1'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_https",
+              "label": "Https WAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=wan_https name=w_https; checkbox id=wan_https plus hidden input name=w_https; switch_std=2 -> '0'/'1'. Prefilled from acc_post_init. Click handler #wan_https toggles visibility of this service's port/ip rows via Page_map.body(1)/body(0) based on hidden value ('0' or '' hides; otherwise shows) and sets port default '443' when port value == '0'. Toggling only changes CSS display; hidden inputs remain enabled and are submitted."
+            },
+            {
+              "name": "w_https_port",
+              "label": "Https Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; placeholder '1 - 65535'; if w_https=='1' and value non-empty must be integer 1..65535 via sji_checkdigitrange (warning includes 'https ' + LANG_PORT + ' <val> is invalid'); empty value while WAN enabled is not rejected by JS",
+              "notes": "Text row tb_name=wan_https_port name=w_https_port (input id=wan_https_port). Click handler sets value '443' when WAN enabled and current value == '0'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_https_ip1",
+              "label": "Https Remote Host",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if non-empty must pass sji_checkvip (live JS IPv4 regex: 4 octets, rejects 127.*, 0 in first/last octet, 255 in last octet)",
+              "notes": "Text row tb_name=wan_https_ip1 name=w_https_ip1 (input id=wan_https_ip1). Prefilled from acc_post_init if response provides this key (login_pri_ip_process commented out). Visibility toggled with service WAN switch/tab via CSS only; input remains enabled/submitted."
+            },
+            {
+              "name": "w_https_ip2",
+              "label": "Https Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if w_https_ip1 non-empty must pass sji_checkmask (contiguous netmask, 0.0.0.0 rejected)",
+              "notes": "Text row tb_name=wan_https_ip2 name=w_https_ip2 (input id=wan_https_ip2). Used by check_Port_and_IP_setting() to count leading 1 bits and compose hidden w_https_ip = ip1 + '/' + bits."
+            },
+            {
+              "name": "w_https_ip",
+              "label": "Https Remote Host CIDR (computed)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "computed as '<ip1>/<prefixlen>' when ip1 non-empty",
+              "notes": "Hidden input name=w_https_ip. Computed by check_Port_and_IP_setting() (called on #port_control_submit click before submit): if visible w_https_ip1 is non-empty, validates ip1/mask then sets hidden w_https_ip to the value of w_https_ip1 plus '/' plus the leading-1 bit count of the mask (e.g. 192.168.1.10/24). If w_https_ip1 is empty the hidden field is left unchanged, preserving any CIDR loaded from acc_post_init. Prefilled by set_obj_data_to_html if acc_post_init returns this key."
+            },
+            {
+              "name": "l_ssh",
+              "label": "SSH LAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=lan_SSH name=l_ssh; checkbox id=lan_SSH (no name) plus hidden input name=l_ssh; card switch_std=2 -> '0'/'1'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_ssh",
+              "label": "SSH WAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=wan_SSH name=w_ssh; checkbox id=wan_SSH plus hidden input name=w_ssh; switch_std=2 -> '0'/'1'. Prefilled from acc_post_init. Click handler #wan_SSH toggles visibility of this service's port/ip rows via Page_map.body(1)/body(0) based on hidden value ('0' or '' hides; otherwise shows) and sets port default '22' when port value == '0'. Toggling only changes CSS display; hidden inputs remain enabled and are submitted."
+            },
+            {
+              "name": "w_ssh_port",
+              "label": "SSH Port",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 8; placeholder '1 - 65535'; if w_ssh=='1' and value non-empty must be integer 1..65535 via sji_checkdigitrange (warning includes 'ssh ' + LANG_PORT + ' <val> is invalid'); empty value while WAN enabled is not rejected by JS",
+              "notes": "Text row tb_name=wan_SSH_port name=w_ssh_port (input id=wan_SSH_port). Click handler sets value '22' when WAN enabled and current value == '0'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_ssh_ip1",
+              "label": "SSH Remote Host",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if non-empty must pass sji_checkvip (live JS IPv4 regex: 4 octets, rejects 127.*, 0 in first/last octet, 255 in last octet)",
+              "notes": "Text row tb_name=wan_SSH_ip1 name=w_ssh_ip1 (input id=wan_SSH_ip1). Prefilled from acc_post_init if response provides this key (login_pri_ip_process commented out). Visibility toggled with service WAN switch/tab via CSS only; input remains enabled/submitted."
+            },
+            {
+              "name": "w_ssh_ip2",
+              "label": "SSH Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if w_ssh_ip1 non-empty must pass sji_checkmask (contiguous netmask, 0.0.0.0 rejected)",
+              "notes": "Text row tb_name=wan_SSH_ip2 name=w_ssh_ip2 (input id=wan_SSH_ip2). Used by check_Port_and_IP_setting() to count leading 1 bits and compose hidden w_ssh_ip = ip1 + '/' + bits."
+            },
+            {
+              "name": "w_ssh_ip",
+              "label": "SSH Remote Host CIDR (computed)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "computed as '<ip1>/<prefixlen>' when ip1 non-empty",
+              "notes": "Hidden input name=w_ssh_ip. Computed by check_Port_and_IP_setting() (called on #port_control_submit click before submit): if visible w_ssh_ip1 is non-empty, validates ip1/mask then sets hidden w_ssh_ip to the value of w_ssh_ip1 plus '/' plus the leading-1 bit count of the mask (e.g. 192.168.1.10/24). If w_ssh_ip1 is empty the hidden field is left unchanged, preserving any CIDR loaded from acc_post_init. Prefilled by set_obj_data_to_html if acc_post_init returns this key."
+            },
+            {
+              "name": "l_tftp",
+              "label": "Tftp LAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=lan_tftp name=l_tftp; checkbox id=lan_tftp (no name) plus hidden input name=l_tftp; card switch_std=2 -> '0'/'1'. Prefilled from acc_post_init."
+            },
+            {
+              "name": "w_tftp",
+              "label": "Tftp WAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=wan_tftp name=w_tftp; checkbox id=wan_tftp plus hidden input name=w_tftp; switch_std=2 -> '0'/'1'. Prefilled from acc_post_init. Click handler #wan_tftp toggles visibility of this service's port/ip rows via Page_map.body(1)/body(0) based on hidden value ('0' or '' hides; otherwise shows). Toggling only changes CSS display; hidden inputs remain enabled and are submitted."
+            },
+            {
+              "name": "w_tftp_ip1",
+              "label": "Tftp Remote Host",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if non-empty must pass sji_checkvip (live JS IPv4 regex: 4 octets, rejects 127.*, 0 in first/last octet, 255 in last octet)",
+              "notes": "Text row tb_name=wan_tftp_ip1 name=w_tftp_ip1 (input id=wan_tftp_ip1). Prefilled from acc_post_init if response provides this key (login_pri_ip_process commented out). Visibility toggled with service WAN switch/tab via CSS only; input remains enabled/submitted."
+            },
+            {
+              "name": "w_tftp_ip2",
+              "label": "Tftp Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if w_tftp_ip1 non-empty must pass sji_checkmask (contiguous netmask, 0.0.0.0 rejected)",
+              "notes": "Text row tb_name=wan_tftp_ip2 name=w_tftp_ip2 (input id=wan_tftp_ip2). Used by check_Port_and_IP_setting() to count leading 1 bits and compose hidden w_tftp_ip = ip1 + '/' + bits."
+            },
+            {
+              "name": "w_tftp_ip",
+              "label": "Tftp Remote Host CIDR (computed)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "computed as '<ip1>/<prefixlen>' when ip1 non-empty",
+              "notes": "Hidden input name=w_tftp_ip. Computed by check_Port_and_IP_setting() (called on #port_control_submit click before submit): if visible w_tftp_ip1 is non-empty, validates ip1/mask then sets hidden w_tftp_ip to the value of w_tftp_ip1 plus '/' plus the leading-1 bit count of the mask (e.g. 192.168.1.10/24). If w_tftp_ip1 is empty the hidden field is left unchanged, preserving any CIDR loaded from acc_post_init. Prefilled by set_obj_data_to_html if acc_post_init returns this key."
+            },
+            {
+              "name": "w_icmp",
+              "label": "Ping WAN Enable",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "0",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "1",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "0 or 1",
+              "notes": "Switch row tb_name=wan_icmp name=w_icmp; checkbox id=wan_icmp plus hidden input name=w_icmp; switch_std=2 -> '0'/'1'. Prefilled from acc_post_init. Click handler #wan_icmp toggles visibility of this service's port/ip rows via Page_map.body(1)/body(0) based on hidden value ('0' or '' hides; otherwise shows). Toggling only changes CSS display; hidden inputs remain enabled and are submitted."
+            },
+            {
+              "name": "w_icmp_ip1",
+              "label": "Ping Remote Host",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if non-empty must pass sji_checkvip (live JS IPv4 regex: 4 octets, rejects 127.*, 0 in first/last octet, 255 in last octet)",
+              "notes": "Text row tb_name=wan_icmp_ip1 name=w_icmp_ip1 (input id=wan_icmp_ip1). Prefilled from acc_post_init if response provides this key (login_pri_ip_process commented out). Visibility toggled with service WAN switch/tab via CSS only; input remains enabled/submitted."
+            },
+            {
+              "name": "w_icmp_ip2",
+              "label": "Ping Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 32; placeholder 'IP (x.x.x.x)'; if w_icmp_ip1 non-empty must pass sji_checkmask (contiguous netmask, 0.0.0.0 rejected)",
+              "notes": "Text row tb_name=wan_icmp_ip2 name=w_icmp_ip2 (input id=wan_icmp_ip2). Used by check_Port_and_IP_setting() to count leading 1 bits and compose hidden w_icmp_ip = ip1 + '/' + bits."
+            },
+            {
+              "name": "w_icmp_ip",
+              "label": "Ping Remote Host CIDR (computed)",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "computed as '<ip1>/<prefixlen>' when ip1 non-empty",
+              "notes": "Hidden input name=w_icmp_ip. Computed by check_Port_and_IP_setting() (called on #port_control_submit click before submit): if visible w_icmp_ip1 is non-empty, validates ip1/mask then sets hidden w_icmp_ip to the value of w_icmp_ip1 plus '/' plus the leading-1 bit count of the mask (e.g. 192.168.1.10/24). If w_icmp_ip1 is empty the hidden field is left unchanged, preserving any CIDR loaded from acc_post_init. Prefilled by set_obj_data_to_html if acc_post_init returns this key."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Form #Port_Ctrl_form (name='PortControl') is built manually inside login_pri_html() with 7 empty divs (#Telnet_setting_div, #Ftp_setting_div, #Http_setting_div, #Https_setting_div, #SSH_setting_div, #Tftp_setting_div, #Ping_setting_div) and fields are appended into them via Auto_Page_generate rows ['#<div>',0,2]. Triggered by #port_control_submit (type=button outside form) click: check_Port_and_IP_setting() validates ports (when WAN switch=='1' and port non-empty: 1..65535), validates ip1/mask pairs (if ip1 non-empty: sji_checkvip + sji_checkmask) and computes hidden w_*_ip CIDR, then shows #waiting_animation and calls $('#Port_Ctrl_form').submit(); ajax submission is bound via $('#Port_Ctrl_form').ajaxForm(function(data){...}) in login_pri() (not APG form row). Response semantics: FMask_init() always; data=='success' -> Port_control_Page_init() (re-GET acc_post_init) + hide waiting + MyAlert('Submit Success'); data=='ERROR' -> hide waiting + swal(LANG_ERROR, LANG_CONFIG + LANG_ERROR, 'warning'); data.indexOf('filterLevel')!=-1 -> Port_control_Page_init() + hide waiting + MyAlert('When firewall level is high,port filtering is not configurable'); no else branch. All 39 fields + csrfMask are serialized because hiding rows only sets CSS display (inputs never disabled). Hidden addMoreAccIP hidden input is placed after </form> inside card #port_control and is NOT sent with formAcc."
+        },
+        {
+          "id": "acc_ip_delete",
+          "title": "Delete Remote Host (Account IP) Entry",
+          "action": "boaform/getASPdata/addAccIP",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "addMoreAccIP",
+              "label": "Enable Remote Host List",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "constraints": "0 or 1; populated from acc_post_init",
+              "notes": "Hidden input inside ACC_IP_Form; JS sets ACC_IP_TBL_PM.addMoreAccIP.val(PC_PM.addMoreAccIP.val()) from acc_post_init (export snapshot ADD_MORE_ACC_IP=0). When value is '0' or '', #ACC_IP_DEL/#ACC_IP_Add/#ACC_IP_EDIT block with MyAlert('Please open this feature first.'); #IP_LIST_PAGE_ROW card is also hidden unless value=='1'."
+            },
+            {
+              "name": "action_accip",
+              "label": "Action",
+              "type": "hidden",
+              "default": "rm_accip",
+              "required": false,
+              "notes": "'rm_accip' = delete account IP entry."
+            },
+            {
+              "name": "Acc_IP",
+              "label": "Remote Host IP",
+              "type": "hidden",
+              "default": "",
+              "required": true,
+              "constraints": "must be non-empty (selected row in #ACC_IP_LIST)",
+              "notes": "Filled by clicking a table row (single-select: removes td_select from all rows then toggles clicked row; copies td:eq(0) text into input[name='Acc_IP']). #ACC_IP_DEL checks addMoreAccIP, then non-empty Acc_IP else warning LANG_PLEASE_SELECT_AN_ENTRY_TO_DELETE, shows waiting and submits."
+            },
+            {
+              "name": "Acc_IP_Mask",
+              "label": "Remote Host Mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Filled from td:eq(1) text of selected row."
+            },
+            {
+              "name": "Acc_type",
+              "label": "Service Type Mask",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Cleared to '' when selecting a row in ACC_IP_LIST (not populated with selected row's Acc_type)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": true,
+          "notes": "Form ACC_IP_Form ajaxForm=1 success callback ACC_IP_LIST_INIT. Response semantics: 'success' -> ACC_IP_LIST_INIT() (re-GET initAccIpList/custom_page) + hide waiting + MyAlert('Submit Success'); contains 'filterLevel' -> ACC_IP_LIST_INIT() + hide waiting + MyAlert('When firewall level is high,port filtering is not configurable'); 'ERROR' -> hide waiting + swal(LANG_ERROR, LANG_CONFIG + LANG_ERROR, 'warning'). Form also contains tips LANG_ACC_IP_ADD_TIPS='Before modifying the list, please ensure that the WAN-side login permission for the corresponding service type is enabled.' and buttons #ACC_IP_Add/#ACC_IP_EDIT/#ACC_IP_DEL."
+        },
+        {
+          "id": "acc_ip_add",
+          "title": "Add Remote Host (Account IP) Entry (dialog)",
+          "action": "boaform/getASPdata/addAccIP",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "addMoreAccIP",
+              "label": "Enable Remote Host List",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Hidden in ADD_ACC_IP_Flow_TBL_Form; set to PC_PM.addMoreAccIP.val() from acc_post_init."
+            },
+            {
+              "name": "action_accip",
+              "label": "Action",
+              "type": "hidden",
+              "default": "ad_accip",
+              "required": false,
+              "notes": "'ad_accip' = add account IP entry."
+            },
+            {
+              "name": "Acc_type",
+              "label": "Service Type Bitmask",
+              "type": "hidden",
+              "default": "0",
+              "required": false,
+              "constraints": "0..127 bitmask",
+              "notes": "Computed by cal_acctype() and written on any click inside #ACC_IP_ADD_flow_page handler: bit0 (1) FTP if acc_ftp.val()=='ON'; bit1 (2) HTTPS acc_https=='ON'; bit2 (4) PING acc_icmp=='ON'; bit3 (8) SSH acc_ssh=='ON'; bit4 (16) TELNET acc_telnet=='ON'; bit5 (32) TFTP acc_tftp=='ON'; bit6 (64) HTTP acc_web=='ON'. Dialog switches use switch_std=1 so hidden values are 'OFF'/'ON' (initial hidden value empty/unchecked)."
+            },
+            {
+              "name": "Acc_IP",
+              "label": "Remote Host",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 17; placeholder 'IP (x.x.x.x)'; NO client validation (acc_ip_check() always returns true)",
+              "notes": "Text row tb_name=ACC_IP_INPUT name=Acc_IP. No IP format check."
+            },
+            {
+              "name": "Acc_IP_Mask",
+              "label": "Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 17; placeholder 'IP (x.x.x.x)'; NO client validation",
+              "notes": "Text row tb_name=ACC_IP_MASK_INPUT name=Acc_IP_Mask."
+            },
+            {
+              "name": "acc_ftp",
+              "label": "FTP",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF (empty until toggled)",
+              "notes": "Switch row tb_name=FTP_SERVICE name=acc_ftp. show_acc_type() hides/shows row via body(0)/body(1) based on g_page_cstmfun.page_attr bit10 (FTP); hidden row remains enabled/submitted. Not prefilled from any existing value in add dialog."
+            },
+            {
+              "name": "acc_https",
+              "label": "HTTPS",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row tb_name=HTTPS_SERVICE name=acc_https; row shown only if page_attr bit12 set (live sample page_attr=56627201 has bit12 set)."
+            },
+            {
+              "name": "acc_icmp",
+              "label": "PING",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row tb_name=PING_SERVICE name=acc_icmp; always shown (not gated by page_attr)."
+            },
+            {
+              "name": "acc_ssh",
+              "label": "SSH",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row tb_name=SSH_SERVICE name=acc_ssh; row shown only if page_attr bit13 set (hidden in live sample)."
+            },
+            {
+              "name": "acc_telnet",
+              "label": "TELNET",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row tb_name=TELNET_SERVICE name=acc_telnet; row shown only if page_attr bit18 set (hidden in live sample)."
+            },
+            {
+              "name": "acc_tftp",
+              "label": "TFTP",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row tb_name=TFTP_SERVICE name=acc_tftp; row shown only if page_attr bit11 set (hidden in live sample)."
+            },
+            {
+              "name": "acc_web",
+              "label": "HTTP",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row tb_name=HTTP_SERVICE name=acc_web; always shown (not gated by page_attr)."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by #ACC_IP_Add click -> flow_add_window_show() when addMoreAccIP=='1' (else MyAlert('Please open this feature first.')): layer dialog id ACC_IP_ADD_flow_page title 'Romote HostAdd' (LANG_REMOTE_HOST='Romote Host' typo + LANG_ADD) 500x450. Form ADD_ACC_IP_Flow_TBL_Form has APG form row ajaxForm=1 with success callback after_flow_success (which would wrongly call MAC_TBL_INIT() from the MAC filter page and close dialog), but immediately after Auto_Page_generate the code calls $('#ADD_ACC_IP_Flow_TBL_Form').ajaxForm(function(data){...}); jquery.form 4.3 ajaxForm() calls ajaxFormUnbind() first, so the manual handler REPLACES the APG handler. Effective response handling: FMask_init(); data=='success' -> ACC_IP_LIST_INIT() + hide waiting + MyAlert('Submit Success') (dialog is not explicitly closed by this handler); data.indexOf('filterLevel')!=-1 -> ACC_IP_LIST_INIT() + hide waiting + MyAlert('When firewall level is high,port filtering is not configurable'); data=='ERROR' -> hide waiting + swal error; other data ignored. Submit #Flow_Page_submit with acc_ip_check() always true. show_acc_type(ACC_IP_TBL_ADD_PM) only toggles row visibility based on page_attr; does not check boxes."
+        },
+        {
+          "id": "acc_ip_edit",
+          "title": "Edit Remote Host (Account IP) Entry (dialog)",
+          "action": "boaform/getASPdata/addAccIP",
+          "method": "POST",
+          "enctype": "urlencoded",
+          "fields": [
+            {
+              "name": "addMoreAccIP",
+              "label": "Enable Remote Host List",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Hidden in EDIT_ACC_IP_Flow_TBL_Form; set to PC_PM.addMoreAccIP.val()."
+            },
+            {
+              "name": "action_accip",
+              "label": "Action",
+              "type": "hidden",
+              "default": "ed_accip",
+              "required": false,
+              "notes": "'ed_accip' = edit account IP entry."
+            },
+            {
+              "name": "Acc_type",
+              "label": "Service Type Bitmask",
+              "type": "hidden",
+              "default": "0",
+              "required": false,
+              "constraints": "0..127 bitmask",
+              "notes": "Computed by cal_acctype() on click inside #ACC_IP_EDIT_flow_page using same bits as add dialog (FTP1, HTTPS2, PING4, SSH8, TELNET16, TFTP32, HTTP64). NOTE: show_acc_type() only shows/hides switch rows and never decodes the existing row's Acc_type into the switches; hidden Acc_type starts '0', so submitting without toggling switches sends 0 (existing service permissions are not prefilled in UI)."
+            },
+            {
+              "name": "Acc_IP",
+              "label": "Remote Host",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 17; readonly in dialog; no validation (acc_ip_check always true)",
+              "notes": "Text row tb_name=ACC_IP_INPUT name=Acc_IP; set readonly via $('#ACC_IP_INPUT').prop('readonly',true) and prefilled with selected row Acc_IP via ACC_IP_TBL_EDIT_PM.Acc_IP.val(ip_val) (also sets hidden input[name=Acc_IP] in ACC_IP_Form due to global name selector in set_obj_data_to_html). Still submitted."
+            },
+            {
+              "name": "Acc_IP_Mask",
+              "label": "Mask",
+              "type": "text",
+              "default": "",
+              "required": false,
+              "constraints": "maxlength 17; readonly in dialog; no validation",
+              "notes": "Text row tb_name=ACC_IP_MASK_INPUT name=Acc_IP_Mask; set readonly and prefilled with selected row mask_val."
+            },
+            {
+              "name": "acc_ftp",
+              "label": "FTP",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row FTP_SERVICE name=acc_ftp; shown only if page_attr bit10 set; initially not checked regardless of stored Acc_type."
+            },
+            {
+              "name": "acc_https",
+              "label": "HTTPS",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row HTTPS_SERVICE name=acc_https; shown only if page_attr bit12 set (visible in live sample)."
+            },
+            {
+              "name": "acc_icmp",
+              "label": "PING",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row PING_SERVICE name=acc_icmp; always shown."
+            },
+            {
+              "name": "acc_ssh",
+              "label": "SSH",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row SSH_SERVICE name=acc_ssh; shown only if page_attr bit13 set."
+            },
+            {
+              "name": "acc_telnet",
+              "label": "TELNET",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row TELNET_SERVICE name=acc_telnet; shown only if page_attr bit18 set."
+            },
+            {
+              "name": "acc_tftp",
+              "label": "TFTP",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row TFTP_SERVICE name=acc_tftp; shown only if page_attr bit11 set."
+            },
+            {
+              "name": "acc_web",
+              "label": "HTTP",
+              "type": "checkbox",
+              "default": "",
+              "options": [
+                {
+                  "value": "OFF",
+                  "label": "Off (unchecked)"
+                },
+                {
+                  "value": "ON",
+                  "label": "On (checked)"
+                }
+              ],
+              "required": false,
+              "constraints": "ON/OFF",
+              "notes": "Switch row HTTP_SERVICE name=acc_web; always shown."
+            },
+            {
+              "name": "csrfMask",
+              "label": "CSRF token",
+              "type": "hidden",
+              "default": "",
+              "required": false,
+              "notes": "Injected by helper FMask_init() into every <form> (except login_form) from GET boaform/getASPdata/FMask; refreshed on page init and after each ajaxForm response."
+            }
+          ],
+          "needs_csrfMask": true,
+          "destructive": false,
+          "notes": "Opened by #ACC_IP_EDIT click when addMoreAccIP=='1' and selected Acc_IP non-empty (else LANG_PLEASE_SELECT_AN_ENTRY_TO_EDIT warning) -> flow_edit_window_show(Acc_IP, Acc_IP_Mask): layer dialog id ACC_IP_EDIT_flow_page title 'Romote HostEdit' 500x450. Form EDIT_ACC_IP_Flow_TBL_Form ajaxForm=1 success callback after_flow_success is bound by APG, then overridden by manual $('#EDIT_ACC_IP_Flow_TBL_Form').ajaxForm(function(data){...}) (jquery.form ajaxFormUnbind behavior), so effective response handling matches add dialog: FMask_init(); 'success' -> ACC_IP_LIST_INIT() + hide waiting + MyAlert('Submit Success'); contains 'filterLevel' -> ACC_IP_LIST_INIT() + alert 'When firewall level is high,port filtering is not configurable'; 'ERROR' -> swal error. Submit #Flow_Page_submit with acc_ip_check always true. Readonly Acc_IP/Acc_IP_Mask are still serialized in POST."
+        }
+      ],
+      "notes": "Two cards rendered dynamically: #port_control (title 'Login Privilege') with service tab buttons #Telnet_Ctrl/#Ftp_Ctrl/#Http_Ctrl/#Https_Ctrl/#SSH_Ctrl/#Tftp_Ctrl/#Ping_Ctrl, settings divs #Telnet_setting_div etc inside manual <form id='Port_Ctrl_form' action='/boaform/getASPdata/formAcc' method='POST' name='PortControl'>, and #port_control_submit_Table/#port_control_submit button outside the form; and #IP_LIST_PAGE_ROW (title LANG_ACC_IP_LIST='Romote Host List') built by ACC_IP_LIST_INIT and shown only when PC_PM.addMoreAccIP.val()=='1' (login_pri_click end; live export ADD_MORE_ACC_IP=0 hides it, but initAccIpList/custom_page GETs still run). login_pri_click() binds tab clicks to slideUp/slideDown service divs and #port_control_submit_Table; WAN switch click handlers show/hide port/ip rows (CSS only, no disabling) and default ports when enabling WAN and port=='0' (telnet 23, ftp 21, https 443, ssh 22; http has no default set; tftp/ping have no port). Initial calls: $('#Ping_Ctrl').click() opens Ping tab; $('#Show_rules').click() and #Add_rule/#Show_rules handlers target elements not present on this page (no-op); #lan_icmp attr checked/disabled calls are no-ops because the lan_icmp switch row is commented out in JS. Hidden addMoreAccIP inputs exist in card #port_control (outside form), ACC_IP_Form, and both dialogs; all populated from acc_post_init's addMoreAccIP value. Login_Privilege_control.js is admin-only (User_Sidebar omits sec_login). live JS uses sji_checkvip for remote host IP validation; reference fw snapshot uses sji_checkip."
+    }
+  ]
+}
