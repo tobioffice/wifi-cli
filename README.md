@@ -14,7 +14,7 @@ Built for and verified live on a **Netlink / V-SOL HG323RGW** — an XPON (GPON/
 | Software version | `V3.0.00-240926` |
 | Management UI | BOA HTTP server + jQuery "new web" UI at `http://192.168.1.1/` (`/boaform/getASPdata/*`, CSRF `FMask`) |
 | Wi-Fi | 2.4 GHz 802.11b/g/n (tested unit has no 5 GHz radio; 5G/CATV/VoIP controls exist in the UI but are inactive/empty on this unit) |
-| Other features | EPON/GPON WAN (PPPoE, IPv4+IPv6), 4-port LAN switch, DHCPv4/DHCPv6/RA, NAT/port forwarding, firewall/MAC/URL/port filters, QoS, DDNS, TR-069, diagnostics |
+| Other features | EPON/GPON WAN (PPPoE, IPv4+IPv6), 1× GE + 1× FE LAN, DHCPv4/DHCPv6/RA, NAT/port forwarding, firewall/MAC/URL/port filters, QoS, DDNS, TR-069, diagnostics |
 
 > Only model/version details are listed here; no serial numbers, MAC addresses, IP addresses, SSIDs, credentials, or configuration exports from any particular device are included in this repository.
 
